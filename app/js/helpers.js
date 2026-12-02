@@ -56,6 +56,11 @@ function fmtNum(n) {
   return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 }
 
+function fmtKg(v) {
+  const n = Number(v) || 0;
+  return String(Math.round(n * 10) / 10).replace('.', ',');
+}
+
 function num(v) {
   if (v === null || v === undefined || v === '') return 0;
   return Number(String(v).replace(',', '.')) || 0;
@@ -124,6 +129,40 @@ function programTitle() {
   const s = Store.get();
   if (s.program.custom && s.program.custom.name) return s.program.custom.name;
   return (PROGRAM_TEMPLATES[s.program.format] || PROGRAM_TEMPLATES[4]).name;
+}
+
+function progressStep() {
+  const s = Store.get();
+  const v = num(s.program && s.program.progressStep);
+  return v > 0 ? v : 2.5;
+}
+
+/* Прогрессия: вес следующего выполнения того же дня = прошлый рабочий вес + шаг */
+function recommendedWeight(exId, dayKey) {
+  const s = Store.get();
+  const ex = exById(exId);
+  const step = progressStep();
+
+  if (dayKey) {
+    const sameDay = s.sessions
+      .filter(x => x.dayKey === dayKey)
+      .sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    for (let i = sameDay.length - 1; i >= 0; i--) {
+      const b = (sameDay[i].exercises || []).find(e => e.id === exId);
+      if (b) {
+        const top = (b.sets || []).filter(x => x.done && num(x.kg)).reduce((m, x) => Math.max(m, num(x.kg)), 0);
+        if (top) {
+          if (ex && ex.bodyweight) return { kg: top, repsUp: true, note: 'свой вес — добавляй повторы' };
+          return { kg: Math.round((top + step) * 2) / 2, note: '+' + fmtKg(step) + ' кг к прошлому разу' };
+        }
+      }
+    }
+  }
+
+  const last = lastSetsFor(exId);
+  if (last && num(last.kg)) return { kg: num(last.kg), note: 'как прошлый раз' };
+  const bw = ex && ex.bodyweight ? num((s.profile || {}).weightKg) : 0;
+  return { kg: bw || '', note: 'первый раз — впиши рабочий вес' };
 }
 
 function dayForDate(date) {

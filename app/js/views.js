@@ -141,6 +141,7 @@ UI.workout = function () {
     const isOpen = i === (openIdx < 0 ? 0 : openIdx);
     const doneCount = block.sets.filter(x => x.done).length;
     const last = lastSetsFor(block.id);
+    const rec = recommendedWeight(block.id, a.dayKey);
     if (!isOpen) {
       blocks += '<div class="ex-collapsed" data-action="toggle-ex" data-idx="' + i + '">'
         + '<div class="ex-ic">' + ic('dumbbell') + '</div>'
@@ -161,10 +162,17 @@ UI.workout = function () {
       + '<div class="ex-title">' + ex.name + '</div>'
       + '<div class="ex-sub">' + ex.muscle + ' · ' + block.sets.length + ' ' + plural(block.sets.length, ['подход', 'подхода', 'подходов']) + ' · отдых ' + fmtTime(s.settings.restSec) + '</div></div>'
       + '<button class="more" data-action="open-ex" data-ex="' + ex.id + '" aria-label="Техника">' + ic('more') + '</button></div>'
+      + '<div class="ex-tools">'
+      + '<button class="mini-ghost" data-action="move-ex-up" data-idx="' + i + '"' + (i === 0 ? ' disabled' : '') + '>↑</button>'
+      + '<button class="mini-ghost" data-action="move-ex-down" data-idx="' + i + '"' + (i === a.exercises.length - 1 ? ' disabled' : '') + '>↓</button>'
+      + '<button class="mini-ghost" data-action="replace-ex" data-idx="' + i + '">Заменить</button>'
+      + '<button class="mini-ghost" data-action="del-ex" data-idx="' + i + '">Убрать</button>'
+      + '</div>'
       + '<div class="ex-tip">' + ex.tip + '</div>'
       + '<button class="video-btn" data-action="open-ex" data-ex="' + ex.id + '"><span>▶</span> Техника и видео</button>'
       + '<div class="set-table"><div class="set-head"><span>№</span><span>Кг</span><span>Повт</span><span></span></div>' + rows + '</div>'
-      + (last ? '<div class="wo-hint">Прошлый раз: ' + last.kg + ' кг × ' + last.reps + ' · ' + fmtDay(last.date) + '</div>' : '<div class="wo-hint">Первый раз — впиши рабочий вес и повторы.</div>')
+      + '<div class="wo-hint">' + (last ? 'Прошлый раз: ' + last.kg + ' кг × ' + last.reps + ' · ' + fmtDay(last.date) + '<br>' : '')
+      + 'Рекомендация: <b>' + (rec.kg !== '' ? fmtKg(rec.kg) + ' кг' : '—') + '</b>' + (rec.note ? ' · ' + esc(rec.note) : '') + '</div>'
       + '<button class="add-set" data-action="add-set" data-ex="' + i + '">+ Добавить подход</button></div>';
   });
 
@@ -265,6 +273,10 @@ UI.program = function () {
     + '<div class="section-head"><h3 class="h3">Формат тренировок</h3><span class="muted small">готовые шаблоны</span></div>'
     + '<div class="format-grid">' + formats + '</div>'
     + '<div class="format-note">' + tpl.note + ' История сохраняется при смене формата. Смена формата заменит свою программу.</div>'
+    + '<div class="card" style="margin-top:8px;display:flex;align-items:center;gap:10px">'
+    + '<div style="flex:1;min-width:0"><b style="font-size:11px">Шаг прогрессии</b><div class="muted small">на сколько кг повышать вес каждый следующий раз</div></div>'
+    + '<input class="field-input" id="progStep" type="text" inputmode="decimal" value="' + esc(fmtKg(progressStep())) + '" style="width:74px;flex:0 0 auto;text-align:center" aria-label="Шаг прогрессии, кг">'
+    + '</div>'
 
     + '<div class="section-head"><h3 class="h3">Дни недели</h3><span class="muted small">' + week.done + ' из ' + week.planned + '</span></div>'
     + '<div class="card list">' + days + '</div>'
@@ -528,7 +540,8 @@ UI.historySheet = function () {
     title: 'История тренировок',
     body: '<div class="sheet-note" style="margin-top:0">Всего ' + sessions.length + ' ' + plural(sessions.length, ['тренировка', 'тренировки', 'тренировок']) + '. Нажми на запись, чтобы посмотреть подходы.</div>'
       + '<div class="card list" style="margin-top:10px">' + rows + '</div>',
-    actions: '<button class="btn" data-action="modal-close">Закрыть</button>'
+    actions: '<button class="btn-ghost" data-action="calendar">Календарь</button>'
+      + '<button class="btn" data-action="modal-close">Закрыть</button>'
   };
 };
 
@@ -831,6 +844,52 @@ UI.addExerciseSheet = function () {
   return {
     title: 'Добавить упражнение',
     body: '<div class="card list" style="margin-top:2px">' + rows + '</div>',
+    actions: '<button class="btn" data-action="modal-close">Закрыть</button>'
+  };
+};
+
+UI.replaceExerciseSheet = function (idx) {
+  const active = Store.get().active;
+  const cur = active && active.exercises[idx];
+  const rows = allExercises().map(ex => {
+    const dis = cur && ex.id === cur.id;
+    return '<button class="ex" data-action="replace-ex-pick" data-idx="' + idx + '" data-ex="' + ex.id + '"' + (dis ? ' disabled style="opacity:.45"' : '') + '>'
+      + '<span class="ex-icon">' + ic(ex.bodyweight ? 'activity' : 'dumbbell') + '</span>'
+      + '<span style="flex:1;min-width:0"><span class="ex-name">' + esc(ex.name) + '</span>'
+      + '<span class="ex-meta">' + esc(ex.muscle) + ' · ' + esc(ex.equipment || 'Свой вес') + '</span></span>'
+      + (dis ? '<span class="badge-off">сейчас</span>' : ic('chev-r', 'chev')) + '</button>';
+  }).join('');
+  return {
+    title: 'Заменить упражнение',
+    body: '<div class="onb-sub">Выбери новое упражнение вместо текущего. Подходы останутся.</div>'
+      + '<div class="card list" style="margin-top:2px">' + rows + '</div>',
+    actions: '<button class="btn" data-action="modal-close">Закрыть</button>'
+  };
+};
+
+/* ---------- Календарь ---------- */
+UI.calendarSheet = function () {
+  const cur = App.calMonth ? new Date(App.calMonth) : new Date();
+  const y = cur.getFullYear();
+  const m = cur.getMonth();
+  const startShift = (new Date(y, m, 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
+  const todayIso = isoDate(new Date());
+
+  let cells = '';
+  for (let i = 0; i < startShift; i++) cells += '<div class="cal-cell empty"></div>';
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = y + '-' + pad2(m + 1) + '-' + pad2(d);
+    const has = sessionsOn(iso).length > 0;
+    cells += '<button class="cal-cell' + (has ? ' done' : '') + (iso === todayIso ? ' today' : '') + '" data-action="cal-day" data-date="' + iso + '">' + d + (has ? '<i></i>' : '') + '</button>';
+  }
+
+  return {
+    title: 'Календарь',
+    body: '<div class="cal-head"><button class="mini-ghost" data-action="cal-prev">‹</button><b>' + MONTHS_GEN[m] + ' ' + y + '</b><button class="mini-ghost" data-action="cal-next">›</button></div>'
+      + '<div class="cal-week">' + ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(w => '<span>' + w + '</span>').join('') + '</div>'
+      + '<div class="cal-grid">' + cells + '</div>'
+      + '<div class="sheet-note">Цветной день — с тренировкой. Нажми на день, чтобы посмотреть запись.</div>',
     actions: '<button class="btn" data-action="modal-close">Закрыть</button>'
   };
 };

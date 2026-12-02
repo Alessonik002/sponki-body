@@ -227,12 +227,13 @@ function parseTargetReps(reps) {
   return m ? Number(m[0]) : 10;
 }
 
-function makeSets(ex, spec) {
+function makeSets(ex, spec, dayKey) {
   const last = lastSetsFor(ex.id);
   const target = parseTargetReps(spec.reps);
-  const bodyweight = ex.bodyweight ? num((Store.get().profile || {}).weightKg) : 0;
-  const kg = last ? last.kg : (bodyweight || '');
-  const reps = last ? last.reps : target;
+  const rec = recommendedWeight(ex.id, dayKey);
+  const kg = rec.kg === '' ? (last ? last.kg : '') : rec.kg;
+  let reps = last ? last.reps : target;
+  if (rec.repsUp && num(reps)) reps = String(num(reps) + 1);
   const out = [];
   for (let i = 0; i < (spec.sets || 3); i++) {
     out.push({ kg: kg === '' ? '' : String(kg), reps: String(reps), done: false });
@@ -256,7 +257,7 @@ function startWorkout(dayKey) {
     exercises: day.ex.map(spec => {
       const ex = exById(spec.id);
       if (!ex) return null;
-      return { id: spec.id, sets: makeSets(ex, spec) };
+      return { id: spec.id, sets: makeSets(ex, spec, day.key) };
     }).filter(Boolean)
   };
   Store.save(true);
@@ -1228,6 +1229,62 @@ function handleAction(action, el) {
       break;
     case 'rest-skip': App.restUntil = 0; App.restTotal = 0; render({ keepScroll: true }); break;
     case 'add-exercise': openModal(UI.addExerciseSheet()); break;
+    case 'replace-ex': openModal(UI.replaceExerciseSheet(num(el.dataset.idx))); break;
+    case 'replace-ex-pick': {
+      const idx = num(el.dataset.idx);
+      const b = Store.get().active && Store.get().active.exercises[idx];
+      if (b) {
+        b.id = el.dataset.ex;
+        Store.save(true);
+      }
+      closeModal();
+      render({ keepScroll: true });
+      toast('Упражнение заменено');
+      break;
+    }
+    case 'move-ex-up':
+    case 'move-ex-down': {
+      const a = Store.get().active;
+      const i = num(el.dataset.idx);
+      const j = el.dataset.action === 'move-ex-up' ? i - 1 : i + 1;
+      if (a && j >= 0 && j < a.exercises.length) {
+        const t = a.exercises[i];
+        a.exercises[i] = a.exercises[j];
+        a.exercises[j] = t;
+        if (App.openEx === i) App.openEx = j;
+        Store.save(true);
+        render({ keepScroll: true });
+      }
+      break;
+    }
+    case 'del-ex': {
+      const a = Store.get().active;
+      const i = num(el.dataset.idx);
+      if (a && a.exercises.length > 1) {
+        a.exercises.splice(i, 1);
+        if (App.openEx >= a.exercises.length) App.openEx = a.exercises.length - 1;
+        Store.save(true);
+        render({ keepScroll: true });
+        toast('Упражнение убрано');
+      } else {
+        toast('Нельзя убрать единственное упражнение');
+      }
+      break;
+    }
+    case 'calendar': App.calMonth = new Date(); openModal(UI.calendarSheet()); break;
+    case 'cal-prev':
+    case 'cal-next': {
+      const cur = App.calMonth ? new Date(App.calMonth) : new Date();
+      App.calMonth = new Date(cur.getFullYear(), cur.getMonth() + (el.dataset.action === 'cal-next' ? 1 : -1), 1);
+      openModal(UI.calendarSheet());
+      break;
+    }
+    case 'cal-day': {
+      const list = sessionsOn(el.dataset.date);
+      if (list.length) openSession(list[0].id);
+      else toast('В этот день тренировки не было');
+      break;
+    }
     case 'add-to-workout': addToWorkout(el.dataset.ex); break;
     case 'lib-filter': App.libFilter = el.dataset.muscle || 'Все'; render({ keepScroll: true }); break;
     case 'add-custom': openCustomForm(); break;
@@ -1412,6 +1469,13 @@ document.addEventListener('change', function (e) {
     const r = s.settings.reminder || (s.settings.reminder = { enabled: false, time: '19:00', days: [] });
     if (e.target.value) r.time = e.target.value;
     Store.save(true);
+  }
+  if (e.target.id === 'progStep') {
+    const s = Store.get();
+    const v = num(e.target.value);
+    s.program.progressStep = v > 0 ? v : 2.5;
+    Store.save(true);
+    toast('Шаг прогрессии: ' + fmtKg(s.program.progressStep) + ' кг');
   }
 });
 
