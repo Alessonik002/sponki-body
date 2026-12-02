@@ -248,7 +248,7 @@ UI.program = function () {
     ? '<div class="format-note" style="margin-top:10px;display:flex;gap:8px">'
       + '<button class="btn-outline" style="flex:1" data-action="program-custom-edit">Редактировать</button>'
       + '<button class="btn-outline" style="flex:1;color:#FF7A6B" data-action="program-custom-del">Удалить свою</button></div>'
-    : '<button class="btn-outline" style="width:100%;margin-top:10px" data-action="program-custom-new">' + ic('plus') + 'Создать свою программу</button>';
+    : '<button class="btn" style="width:100%;margin-top:10px" data-action="program-custom-new">' + ic('plus') + 'Создать свою программу</button>';
 
   return '<div class="page-head"><button class="icon-btn" data-go="profile" aria-label="Назад">' + ic('chev-l') + '</button><div style="flex:1"><div class="eyebrow">План</div><h2 class="h2">Программа</h2></div>'
     + '<span class="tag tag-accent">' + (custom ? 'Своя' : 'Активна') + '</span></div>'
@@ -381,6 +381,7 @@ UI.profile = function () {
     + '<div class="card list">'
     + '<button class="menu-row" data-action="measurements"><span class="menu-ic">' + ic('target') + '</span><span class="menu-label">Цели и замеры</span><span class="menu-val">' + (s.profile && s.profile.weightKg ? String(s.profile.weightKg).replace('.', ',') + ' кг' : '—') + '</span>' + ic('chev-r', 'chev') + '</button>'
     + '<button class="menu-row" data-go="program"><span class="menu-ic">' + ic('layers') + '</span><span class="menu-label">Моя программа</span><span class="menu-val">' + esc(programTitle()) + '</span>' + ic('chev-r', 'chev') + '</button>'
+    + '<button class="menu-row" data-action="program-open-editor"><span class="menu-ic">' + ic('plus') + '</span><span class="menu-label">Своя программа</span><span class="menu-val">' + (s.program.custom ? 'редактировать' : 'создать') + '</span>' + ic('chev-r', 'chev') + '</button>'
     + '<button class="menu-row" data-action="theme-picker"><span class="menu-ic">' + ic('settings') + '</span><span class="menu-label">Тема</span><span class="menu-val">' + esc(themeLabel) + '</span>' + ic('chev-r', 'chev') + '</button>'
     + '<button class="menu-row" data-action="rest-settings"><span class="menu-ic">' + ic('timer') + '</span><span class="menu-label">Отдых между подходами</span><span class="menu-val">' + fmtTime(s.settings.restSec) + '</span>' + ic('chev-r', 'chev') + '</button>'
     + '<button class="menu-row" data-action="reminders"><span class="menu-ic">' + ic('bell') + '</span><span class="menu-label">Напоминания</span><span class="menu-val">' + (s.settings.reminder && s.settings.reminder.enabled ? esc(s.settings.reminder.time) : 'выкл') + '</span>' + ic('chev-r', 'chev') + '</button>'

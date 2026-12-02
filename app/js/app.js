@@ -1110,6 +1110,7 @@ function handleAction(action, el) {
     case 'set-theme': setTheme(el.dataset.theme); closeModal(); break;
     case 'set-format': setFormat(el.dataset.format); break;
     case 'program-custom-new': openProgramEditor(false); break;
+    case 'program-open-editor': openProgramEditor(!!Store.get().program.custom); break;
     case 'program-custom-edit': openProgramEditor(true); break;
     case 'program-custom-del': deleteProgramCustom(); break;
     case 'pc-day-add': {
