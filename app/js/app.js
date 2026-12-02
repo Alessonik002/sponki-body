@@ -1537,6 +1537,49 @@ function handleAction(action, el) {
     }
     case 'add-goal': openGoalForm(null); break;
     case 'edit-goal': openGoalForm(el.dataset.id); break;
+    case 'wheel-done': wheelDone(); break;
+    case 'wheel-set-reps': {
+      const wi = num(el.dataset.ex);
+      const wj = num(el.dataset.set);
+      const s3 = Store.get();
+      const set3 = s3.active && s3.active.exercises[wi] && s3.active.exercises[wi].sets[wj];
+      if (!set3) break;
+      openWheel('Повторы', REPS_VALUES, set3.reps === '' ? '8' : set3.reps, function (v) {
+        const s4 = Store.get();
+        const set4 = s4.active && s4.active.exercises[wi] && s4.active.exercises[wi].sets[wj];
+        if (set4) {
+          set4.reps = v;
+          Store.save(true);
+        }
+        render({ keepScroll: true });
+      });
+      break;
+    }
+    case 'wheel-pc': {
+      const wdi = num(el.dataset.day);
+      const wei = num(el.dataset.i);
+      const field = el.dataset.field;
+      const e1 = App.programDraft && App.programDraft.days[wdi] && App.programDraft.days[wdi].ex[wei];
+      if (!e1) break;
+      openWheel(field === 'sets' ? 'Подходы' : 'Повторы', field === 'sets' ? SETS_VALUES : REPS_VALUES, e1[field], function (v) {
+        const e2 = App.programDraft.days[wdi].ex[wei];
+        if (e2) e2[field] = v;
+        openModal(UI.pcDaySheet(wdi));
+      });
+      break;
+    }
+    case 'wheel-ses': {
+      const wbi = num(el.dataset.ex);
+      const wsi = num(el.dataset.i);
+      const set5 = App.sessionDraft && App.sessionDraft.exercises[wbi] && App.sessionDraft.exercises[wbi].sets[wsi];
+      if (!set5) break;
+      openWheel('Повторы', REPS_VALUES, set5.reps || '8', function (v) {
+        const set6 = App.sessionDraft.exercises[wbi].sets[wsi];
+        if (set6) set6.reps = v;
+        openModal(UI.sessionEditSheet(App.sessionDraft));
+      });
+      break;
+    }
     case 'goal-type':
       App.goalDraft.type = el.dataset.type;
       openModal(UI.goalFormSheet());
@@ -1910,6 +1953,43 @@ function restAlarm() {
 
 document.addEventListener('pointerdown', unlockRestAudio, { once: true });
 document.addEventListener('click', unlockRestAudio, { once: true });
+
+/* ---------- колесо-барабан ---------- */
+const WHEEL_ITEM_H = 44;
+
+function openWheel(title, values, current, onPick) {
+  let list = values.slice();
+  let idx = list.indexOf(String(current));
+  if (idx < 0 && current !== '' && current !== null && current !== undefined) {
+    list.unshift(String(current));
+    idx = 0;
+  }
+  if (idx < 0) idx = 0;
+  App.wheel = { title: title, values: list, current: idx, onPick: onPick };
+  openModal(UI.wheelSheet());
+  requestAnimationFrame(function () {
+    const col = document.getElementById('wheelCol');
+    if (!col) return;
+    col.scrollTop = idx * WHEEL_ITEM_H;
+    col.addEventListener('scroll', function () {
+      const i2 = Math.max(0, Math.min(col.children.length - 1, Math.round(col.scrollTop / WHEEL_ITEM_H)));
+      Array.prototype.forEach.call(col.children, function (el, k) {
+        el.classList.toggle('active', k === i2);
+      });
+    }, { passive: true });
+  });
+}
+
+function wheelDone() {
+  const w = App.wheel;
+  if (!w) return;
+  const col = document.getElementById('wheelCol');
+  const idx = col ? Math.max(0, Math.min(w.values.length - 1, Math.round(col.scrollTop / WHEEL_ITEM_H))) : w.current;
+  const value = w.values[idx];
+  App.wheel = null;
+  closeModal();
+  if (w.onPick) w.onPick(value);
+}
 
 /* ---------- перетаскивание с зажатием ---------- */
 let dragState = null;
