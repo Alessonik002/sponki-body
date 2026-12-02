@@ -563,9 +563,9 @@ UI.historySheet = function () {
   return {
     title: 'История тренировок',
     body: '<div class="sheet-note" style="margin-top:0">Всего ' + sessions.length + ' ' + plural(sessions.length, ['тренировка', 'тренировки', 'тренировок']) + '. Нажми на запись, чтобы посмотреть подходы.</div>'
+      + '<button class="btn-outline" style="width:100%;margin:10px 0 2px" data-action="calendar">' + ic('calendar') + 'Открыть календарь</button>'
       + '<div class="card list" style="margin-top:10px">' + rows + '</div>',
-    actions: '<button class="btn-ghost" data-action="calendar">Календарь</button>'
-      + '<button class="btn" data-action="modal-close">Закрыть</button>'
+    actions: '<button class="btn" data-action="modal-close">Закрыть</button>'
   };
 };
 
