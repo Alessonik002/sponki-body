@@ -153,7 +153,7 @@ UI.workout = function () {
     const last = lastSetsFor(block.id);
     const rec = recommendedWeight(block.id, a.dayKey);
     if (!isOpen) {
-      blocks += '<div class="ex-collapsed" data-action="toggle-ex" data-idx="' + i + '">'
+      blocks += '<div class="ex-collapsed" data-action="toggle-ex" data-idx="' + i + '" data-drag-row data-drag-kind="wo" data-i="' + i + '">'
         + '<div class="ex-ic">' + ic('dumbbell') + '</div>'
         + '<div style="flex:1;min-width:0"><div class="ex-title">' + ex.name + '</div>'
         + '<div class="ex-sub">' + doneCount + '/' + block.sets.length + ' подходов' + (last ? ' · ' + last.kg + ' кг' : '') + '</div></div>'
@@ -168,13 +168,12 @@ UI.workout = function () {
         + '<button class="set-check" data-action="check-set" data-ex="' + i + '" data-set="' + j + '" aria-label="Отметить подход">' + ic('check') + '</button></div>';
     }).join('');
 
-    blocks += '<div class="ex-block"><div class="ex-head"><div style="flex:1;min-width:0" data-action="open-ex" data-ex="' + ex.id + '">'
+    blocks += '<div class="ex-block" data-drag-row data-drag-kind="wo" data-i="' + i + '"><div class="ex-head"><div style="flex:1;min-width:0" data-action="open-ex" data-ex="' + ex.id + '">'
       + '<div class="ex-title">' + ex.name + '</div>'
       + '<div class="ex-sub">' + ex.muscle + ' · ' + block.sets.length + ' ' + plural(block.sets.length, ['подход', 'подхода', 'подходов']) + ' · отдых ' + fmtTime(s.settings.restSec) + '</div></div>'
       + '<button class="more" data-action="open-ex" data-ex="' + ex.id + '" aria-label="Техника">' + ic('more') + '</button></div>'
       + '<div class="ex-tools">'
-      + '<button class="mini-ghost" data-action="move-ex-up" data-idx="' + i + '"' + (i === 0 ? ' disabled' : '') + '>↑</button>'
-      + '<button class="mini-ghost" data-action="move-ex-down" data-idx="' + i + '"' + (i === a.exercises.length - 1 ? ' disabled' : '') + '>↓</button>'
+      + '<span class="drag-grip">≡</span>'
       + '<button class="mini-ghost" data-action="replace-ex" data-idx="' + i + '">Заменить</button>'
       + '<button class="mini-ghost" data-action="del-ex" data-idx="' + i + '">Убрать</button>'
       + '</div>'
@@ -773,9 +772,8 @@ UI.pcDaySheet = function (idx) {
   const chips = dowNames.map((n, k) => '<button class="pick' + (day.dow === k + 1 ? ' active' : '') + '" data-action="pc-day-dow" data-idx="' + idx + '" data-dow="' + (k + 1) + '">' + n + '</button>').join('');
   const exRows = day.ex.map((e, i) => {
     const ex = exById(e.id);
-    return '<div class="pc-ex-row">'
-      + '<button class="mini-ghost" data-action="pc-ex-up" data-idx="' + idx + '" data-i="' + i + '"' + (i === 0 ? ' disabled' : '') + ' aria-label="Выше">↑</button>'
-      + '<button class="mini-ghost" data-action="pc-ex-down" data-idx="' + idx + '" data-i="' + i + '"' + (i === day.ex.length - 1 ? ' disabled' : '') + ' aria-label="Ниже">↓</button>'
+    return '<div class="pc-ex-row" data-drag-row data-drag-kind="pc" data-drag-scope="' + idx + '" data-i="' + i + '">'
+      + '<span class="drag-grip">≡</span>'
       + '<div class="pc-ex-name">' + esc(ex ? ex.name : e.id) + '</div>'
       + '<label class="pc-field"><span>Подх.</span><input type="text" inputmode="numeric" value="' + esc(String(e.sets)) + '" data-pc-input data-day="' + idx + '" data-i="' + i + '" data-field="sets"></label>'
       + '<label class="pc-field"><span>Повт</span><input type="text" value="' + esc(String(e.reps)) + '" data-pc-input data-day="' + idx + '" data-i="' + i + '" data-field="reps"></label>'
@@ -791,7 +789,7 @@ UI.pcDaySheet = function (idx) {
       + '<div class="chips-wrap">' + chips + '</div>'
       + '<label class="form-label">Фокус (необязательно)</label>'
       + '<input class="field-input" id="pcDayFocus" type="text" data-idx="' + idx + '" value="' + esc(day.focus || '') + '" placeholder="Например: Грудь, плечи">'
-      + '<label class="form-label">Упражнения</label>'
+      + '<label class="form-label">Упражнения <span style="text-transform:none;letter-spacing:0">— зажми и перетащи, чтобы поменять местами</span></label>'
       + (exRows ? '<div class="pc-ex-list">' + exRows + '</div>' : '<div class="empty" style="padding:18px 8px">Пока нет упражнений</div>')
       + '<button class="btn-outline" style="width:100%;margin-top:10px" data-action="pc-ex-add" data-idx="' + idx + '">' + ic('plus') + 'Добавить упражнение</button>',
     actions: '<button class="btn" data-action="pc-day-done">Готово</button>'

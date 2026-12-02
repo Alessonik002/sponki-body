@@ -241,6 +241,9 @@
   .theme-sw i{width:17px;height:17px;border-radius:50%;border:1px solid var(--line)}
   .pc-ex-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
   .pc-ex-row{display:flex;align-items:center;gap:7px;padding:8px 9px;border-radius:11px;background:var(--surface2)}
+  [data-drag-row]{touch-action:pan-y}
+  .drag-grip{flex:0 0 auto;color:var(--muted);font-size:13px;letter-spacing:-2px;user-select:none;-webkit-user-select:none;cursor:grab;opacity:.7;line-height:1}
+  .dragging{opacity:.75;transform:scale(1.02);box-shadow:0 14px 30px rgba(0,0,0,.35);border-radius:12px;position:relative;z-index:5;touch-action:none;user-select:none;-webkit-user-select:none}
   .pc-ex-name{flex:1;min-width:0;font-size:10.5px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .pc-field{display:flex;flex-direction:column;gap:2px;align-items:center}
   .pc-field span{font-size:7.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}

@@ -1893,6 +1893,131 @@ function restAlarm() {
 document.addEventListener('pointerdown', unlockRestAudio, { once: true });
 document.addEventListener('click', unlockRestAudio, { once: true });
 
+/* ---------- перетаскивание с зажатием ---------- */
+let dragState = null;
+let dragTimer = null;
+
+function dragRowAt(target) {
+  return target && target.closest ? target.closest('[data-drag-row]') : null;
+}
+
+function commitDragOrder() {
+  const st = dragState;
+  dragState = null;
+  if (!st || !st.moved) return;
+  const rows = Array.prototype.slice.call(st.listEl.querySelectorAll('[data-drag-row]'));
+  const order = rows.map(r => num(r.dataset.i));
+  if (st.kind === 'pc') {
+    const day = App.programDraft.days[st.scope];
+    if (day) day.ex = order.map(k => st.snapshot[k]);
+    openModal(UI.pcDaySheet(st.scope));
+  } else {
+    const a = Store.get().active;
+    if (a) {
+      a.exercises = order.map(k => st.snapshot[k]);
+      if (App.openEx != null) App.openEx = order.indexOf(App.openEx);
+      Store.save(true);
+    }
+    render({ keepScroll: true });
+  }
+}
+
+document.addEventListener('pointerdown', function (e) {
+  if (e.button) return;
+  const row = dragRowAt(e.target);
+  if (!row) return;
+  if (e.target.closest && e.target.closest('input')) return;
+  const startY = e.clientY;
+  clearTimeout(dragTimer);
+  dragTimer = setTimeout(function () {
+    dragState = {
+      row: row,
+      listEl: row.parentElement,
+      kind: row.dataset.dragKind || 'pc',
+      scope: num(row.dataset.dragScope),
+      snapshot: [],
+      moved: false
+    };
+    const kind = dragState.kind;
+    if (kind === 'pc') {
+      const day = App.programDraft.days[dragState.scope];
+      dragState.snapshot = day ? day.ex.slice() : [];
+    } else {
+      const a = Store.get().active;
+      dragState.snapshot = a ? a.exercises.slice() : [];
+    }
+    row.classList.add('dragging');
+    try { if (userGestured && navigator.vibrate) navigator.vibrate(12); } catch (err) { /* пусто */ }
+  }, 280);
+
+  const cancelByMove = function (ev) {
+    if (Math.abs(ev.clientY - startY) > 8) {
+      clearTimeout(dragTimer);
+      document.removeEventListener('pointermove', cancelByMove);
+    }
+  };
+  document.addEventListener('pointermove', cancelByMove);
+
+  const endEarly = function () {
+    clearTimeout(dragTimer);
+    document.removeEventListener('pointermove', cancelByMove);
+    document.removeEventListener('pointerup', endEarly);
+    document.removeEventListener('pointercancel', endEarly);
+  };
+  document.addEventListener('pointerup', endEarly);
+  document.addEventListener('pointercancel', endEarly);
+});
+
+document.addEventListener('pointermove', function (e) {
+  if (!dragState) return;
+  e.preventDefault();
+  dragState.moved = true;
+  const rows = Array.prototype.slice.call(dragState.listEl.querySelectorAll('[data-drag-row]'));
+  const y = e.clientY;
+  let target = null;
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    if (r === dragState.row) continue;
+    const rect = r.getBoundingClientRect();
+    if (y >= rect.top && y <= rect.bottom) {
+      target = r;
+      break;
+    }
+  }
+  if (target) {
+    const rect = target.getBoundingClientRect();
+    const before = y < rect.top + rect.height / 2;
+    dragState.listEl.insertBefore(dragState.row, before ? target : target.nextSibling);
+  } else {
+    const last = rows[rows.length - 1];
+    if (last && last !== dragState.row) {
+      const rect = last.getBoundingClientRect();
+      if (y > rect.bottom) dragState.listEl.appendChild(dragState.row);
+    }
+    const first = rows[0];
+    if (first && first !== dragState.row) {
+      const rect = first.getBoundingClientRect();
+      if (y < rect.top) dragState.listEl.insertBefore(dragState.row, first);
+    }
+  }
+}, { passive: false });
+
+document.addEventListener('pointerup', function () {
+  if (!dragState) return;
+  dragState.row.classList.remove('dragging');
+  commitDragOrder();
+});
+
+document.addEventListener('touchmove', function (e) {
+  if (dragState) e.preventDefault();
+}, { passive: false });
+
+document.addEventListener('pointercancel', function () {
+  if (!dragState) return;
+  dragState.row.classList.remove('dragging');
+  dragState = null;
+});
+
 /* ---------- таймеры ---------- */
 function tick() {
   const s = Store.get();
