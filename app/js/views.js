@@ -340,15 +340,21 @@ UI.progress = function () {
 
   const goals = s.goals || [];
   const goalCards = goals.map(g => {
-    const gex = exById(g.exId);
-    const best = goalBestKg(g);
+    const isW = g.type === 'weight';
+    const gex = isW ? null : exById(g.exId);
     const target = num(g.targetKg);
-    const pct = target ? Math.min(100, Math.round(best / target * 100)) : 0;
+    const ws = isW ? bodyWeightGoalState(g) : null;
+    const best = isW ? ws.current : goalBestKg(g);
+    const pct = isW ? ws.pct : (target ? Math.min(100, Math.round(best / target * 100)) : 0);
     const reached = goalReached(g);
+    const title = isW ? '⚖️ Вес тела · ' + ws.mode.toLowerCase() : esc(gex ? gex.name : g.exId);
+    const sub = isW
+      ? (reached ? '🎯 Цель взята — ' + fmtKg(target) + ' кг!' : fmtKg(ws.current) + ' → ' + fmtKg(target) + ' кг' + (g.date ? ' · до ' + fmtDay(g.date) : ''))
+      : (reached ? '🎯 Цель взята — ' + fmtKg(target) + ' кг!' : fmtKg(best) + ' → ' + fmtKg(target) + ' кг' + (g.date ? ' · до ' + fmtDay(g.date) : ''));
     return '<div class="goal-card">'
       + '<div style="display:flex;align-items:center;gap:8px">'
-      + '<div style="flex:1;min-width:0"><b>' + esc(gex ? gex.name : g.exId) + '</b>'
-      + '<div class="muted small">' + (reached ? '🎯 Цель взята — ' + fmtKg(target) + ' кг!' : fmtKg(best) + ' → ' + fmtKg(target) + ' кг' + (g.date ? ' · до ' + fmtDay(g.date) : '')) + '</div></div>'
+      + '<div style="flex:1;min-width:0"><b>' + title + '</b>'
+      + '<div class="muted small">' + sub + '</div></div>'
       + '<button class="mini-ghost" data-action="edit-goal" data-id="' + g.id + '">Изменить</button></div>'
       + '<div class="progress" style="margin-top:8px"><i style="width:' + pct + '%"></i></div>'
       + '<div class="muted small" style="margin-top:4px">' + pct + '%</div>'
@@ -811,19 +817,30 @@ UI.pcExercisePicker = function (idx) {
 
 /* ---------- Цель ---------- */
 UI.goalFormSheet = function () {
-  const d = App.goalDraft || { id: null, exId: '', targetKg: '', date: '' };
+  const d = App.goalDraft || { id: null, type: 'ex', exId: '', targetKg: '', date: '' };
+  const isWeight = d.type === 'weight';
   const opts = allExercises().map(ex => '<option value="' + ex.id + '"' + (ex.id === d.exId ? ' selected' : '') + '>' + esc(ex.name) + '</option>').join('');
-  const best = d.exId ? goalBestKg({ exId: d.exId }) : 0;
+  const best = (!isWeight && d.exId) ? goalBestKg({ exId: d.exId }) : 0;
+  const bw = bodyWeightGoalState({ type: 'weight', targetKg: d.targetKg || 0 });
+
   return {
     title: d.id ? 'Изменить цель' : 'Новая цель',
-    body: '<div class="onb-sub">Выбери упражнение и вес, который хочешь взять.</div>'
-      + '<label class="form-label">Упражнение</label>'
-      + '<select class="field-input" id="goalEx">' + opts + '</select>'
-      + '<label class="form-label">Цель, кг</label>'
-      + '<input class="field-input" id="goalKg" type="text" inputmode="decimal" value="' + esc(String(d.targetKg || '')) + '" placeholder="Например, 100">'
+    body: '<div class="onb-sub">Выбери, к чему стремишься.</div>'
+      + '<div class="chips-wrap">'
+      + '<button class="pick' + (!isWeight ? ' active' : '') + '" data-action="goal-type" data-type="ex">Вес в упражнении</button>'
+      + '<button class="pick' + (isWeight ? ' active' : '') + '" data-action="goal-type" data-type="weight">Вес тела</button>'
+      + '</div>'
+      + (isWeight
+        ? '<label class="form-label">Цель по весу тела, кг</label>'
+          + '<input class="field-input" id="goalKg" type="text" inputmode="decimal" value="' + esc(String(d.targetKg || '')) + '" placeholder="Например, 78">'
+          + '<div class="form-note" style="margin-top:4px">Сейчас ' + fmtKg(bw.current) + ' кг. Цель определяется автоматически: набор или похудение.</div>'
+        : '<label class="form-label">Упражнение</label>'
+          + '<select class="field-input" id="goalEx">' + opts + '</select>'
+          + '<label class="form-label">Цель, кг</label>'
+          + '<input class="field-input" id="goalKg" type="text" inputmode="decimal" value="' + esc(String(d.targetKg || '')) + '" placeholder="Например, 100">'
+          + '<div class="form-note" style="margin-top:4px">' + (best ? 'Сейчас лучший подход: ' + fmtKg(best) + ' кг.' : 'Пока нет данных по этому упражнению.') + '</div>')
       + '<label class="form-label">Желаемая дата (необязательно)</label>'
-      + '<input class="field-input" id="goalDate" type="date" value="' + esc(d.date || '') + '">'
-      + '<div class="sheet-note">' + (best ? 'Сейчас лучший подход: ' + fmtKg(best) + ' кг.' : 'Пока нет данных по этому упражнению.') + '</div>',
+      + '<input class="field-input" id="goalDate" type="date" value="' + esc(d.date || '') + '">',
     actions: (d.id ? '<button class="btn-ghost" data-action="del-goal" data-id="' + d.id + '">Удалить</button>' : '')
       + '<button class="btn" data-action="save-goal">Сохранить</button>'
   };

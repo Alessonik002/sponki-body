@@ -1537,6 +1537,10 @@ function handleAction(action, el) {
     }
     case 'add-goal': openGoalForm(null); break;
     case 'edit-goal': openGoalForm(el.dataset.id); break;
+    case 'goal-type':
+      App.goalDraft.type = el.dataset.type;
+      openModal(UI.goalFormSheet());
+      break;
     case 'save-goal': saveGoal(); break;
     case 'del-goal': deleteGoal(el.dataset.id); break;
     case 'reminders': openReminders(); break;
@@ -1740,21 +1744,34 @@ function openGoalForm(id) {
   const firstEx = allExercises()[0];
   App.goalDraft = g
     ? JSON.parse(JSON.stringify(g))
-    : { id: null, exId: firstEx ? firstEx.id : '', targetKg: '', date: '' };
+    : { id: null, type: 'ex', exId: firstEx ? firstEx.id : '', targetKg: '', date: '' };
+  if (!App.goalDraft.type) App.goalDraft.type = 'ex';
   openModal(UI.goalFormSheet());
 }
 
 function saveGoal() {
   const s = Store.get();
   const d = App.goalDraft || {};
-  const exId = (document.getElementById('goalEx') || {}).value || d.exId;
+  const isWeight = d.type === 'weight';
+  const exId = isWeight ? null : ((document.getElementById('goalEx') || {}).value || d.exId);
   const target = num((document.getElementById('goalKg') || {}).value);
   const date = (document.getElementById('goalDate') || {}).value || '';
-  if (!exId || !target) {
-    toast('Выбери упражнение и вес цели');
+  if (!target) {
+    toast('Впиши вес цели');
     return;
   }
-  const entry = { id: d.id || ('g-' + Date.now()), exId: exId, targetKg: target, date: date, ts: d.ts || Date.now() };
+  if (!isWeight && !exId) {
+    toast('Выбери упражнение');
+    return;
+  }
+  const entry = {
+    id: d.id || ('g-' + Date.now()),
+    type: isWeight ? 'weight' : 'ex',
+    exId: exId,
+    targetKg: target,
+    date: date,
+    ts: d.ts || Date.now()
+  };
   const list = s.goals || (s.goals = []);
   const idx = list.findIndex(x => x.id === entry.id);
   if (idx >= 0) list[idx] = entry; else list.push(entry);

@@ -178,7 +178,28 @@ function goalBestKg(goal) {
   return best ? num(best.kg) : 0;
 }
 
+function bodyWeightGoalState(goal) {
+  const s = Store.get();
+  const weights = s.measurements
+    .filter(m => num(m.weight))
+    .map(m => ({ date: m.date, w: num(m.weight) }))
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const target = num(goal.targetKg);
+  const current = weights.length ? weights[weights.length - 1].w : num((s.profile || {}).weightKg);
+  const start = weights.length ? weights[0].w : current;
+  let pct = 0;
+  if (target && start !== target) {
+    pct = Math.max(0, Math.min(100, Math.round((current - start) / (target - start) * 100)));
+  } else if (target && current === target) {
+    pct = 100;
+  }
+  const reached = target > 0 && (start <= target ? current >= target : current <= target);
+  const mode = target && start > target ? 'Похудение' : 'Набор веса';
+  return { current: current, start: start, target: target, pct: pct, reached: reached, mode: mode };
+}
+
 function goalReached(goal) {
+  if (goal.type === 'weight') return bodyWeightGoalState(goal).reached;
   return num(goal.targetKg) > 0 && goalBestKg(goal) >= num(goal.targetKg);
 }
 
