@@ -1,0 +1,15 @@
+{
+  "appId": "inc.sponki.body",
+  "appName": "Sponki BODY",
+  "webDir": "app",
+  "server": {
+    "androidScheme": "https",
+    "iosScheme": "https"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_icon",
+      "iconColor": "#D7FF4D"
+    }
+  }
+}

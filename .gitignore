@@ -1,0 +1,11 @@
+node_modules/
+build/
+DerivedData/
+*.log
+.DS_Store
+
+# Xcode
+xcuserdata/
+*.xcuserstate
+ios/App/App/public/
+ios/App/App/capacitor.config.json

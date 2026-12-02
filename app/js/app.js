@@ -1,0 +1,1112 @@
+/* Sponki.inc — BODY · приложение */
+const App = {
+  screen: 'home',
+  modal: null,
+  onb: null,
+  openEx: null,
+  restUntil: 0,
+  restTotal: 0,
+  period: 'month',
+  exChart: null,
+  libQuery: '',
+  libFilter: 'Все',
+  pendingConfirm: null,
+  pendingImport: null,
+  formDraft: { sex: null, goal: 'muscle' },
+  installEvent: null,
+  toastTimer: null
+};
+
+const SCREENS = ['home', 'workout', 'library', 'progress', 'profile', 'program'];
+const appEl = document.getElementById('app');
+const screensEl = document.getElementById('screens');
+const modalEl = document.getElementById('modal');
+const toastEl = document.getElementById('toast');
+const tabbarEl = document.getElementById('tabbar');
+
+history.scrollRestoration = 'manual';
+
+/* ---------- служебное ---------- */
+function currentScreen() {
+  const h = (location.hash || '').replace('#', '');
+  return SCREENS.indexOf(h) >= 0 ? h : 'home';
+}
+
+function navigate(name, replace) {
+  if (SCREENS.indexOf(name) < 0) name = 'home';
+  App.screen = name;
+  closeModal();
+  const hash = '#' + name;
+  if (location.hash !== hash) {
+    if (replace) history.replaceState(null, '', hash);
+    else history.pushState(null, '', hash);
+  }
+  render();
+}
+
+function toast(text) {
+  if (!toastEl) return;
+  toastEl.textContent = text;
+  toastEl.classList.add('show');
+  clearTimeout(App.toastTimer);
+  App.toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
+}
+
+function applyTheme() {
+  const s = Store.get();
+  const theme = (s && s.settings && s.settings.theme) || 'a';
+  document.documentElement.dataset.theme = theme;
+  document.body.dataset.theme = theme;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', { a: '#0B0C0F', b: '#F4F4F7', c: '#0D1017' }[theme] || '#0B0C0F');
+}
+
+function ensureScreen() {
+  let el = document.getElementById('screen');
+  if (!el) {
+    screensEl.innerHTML = '<div class="screen active" id="screen"></div>';
+    el = document.getElementById('screen');
+  }
+  return el;
+}
+
+function render(opts) {
+  const s = Store.get();
+  applyTheme();
+
+  if (!s.profile) {
+    if (!App.onb) startOnboarding();
+    appEl.classList.add('tabs-hidden');
+    const el = ensureScreen();
+    el.innerHTML = UI.onboarding();
+    el.scrollTop = 0;
+    return;
+  }
+
+  appEl.classList.toggle('tabs-hidden', App.screen === 'workout' && !!s.active);
+
+  tabbarEl.querySelectorAll('[data-go]').forEach(btn => {
+    const tab = App.screen === 'program' ? 'profile' : App.screen;
+    btn.classList.toggle('active', btn.dataset.go === tab);
+  });
+
+  let html = '';
+  if (App.screen === 'workout') html = UI.workout();
+  else if (App.screen === 'library') html = UI.library();
+  else if (App.screen === 'progress') html = UI.progress();
+  else if (App.screen === 'profile') html = UI.profile();
+  else if (App.screen === 'program') html = UI.program();
+  else html = UI.home();
+
+  const el = ensureScreen();
+  const top = el.scrollTop;
+  el.innerHTML = html;
+  el.scrollTop = opts && opts.keepScroll ? top : 0;
+}
+
+/* ---------- модальные окна ---------- */
+function openModal(spec) {
+  App.modal = spec;
+  renderModal();
+}
+
+function closeModal() {
+  App.modal = null;
+  App.pendingConfirm = null;
+  renderModal();
+}
+
+function renderModal() {
+  if (!App.modal) {
+    modalEl.classList.remove('open');
+    modalEl.innerHTML = '';
+    return;
+  }
+  const m = App.modal;
+  modalEl.innerHTML = '<div class="sheet" role="dialog" aria-modal="true">'
+    + '<div class="sheet-head"><div class="sheet-title">' + esc(m.title || '') + '</div>'
+    + '<button class="icon-btn" data-action="modal-close" aria-label="Закрыть">' + ic('x') + '</button></div>'
+    + '<div class="sheet-body">' + m.body + '</div>'
+    + (m.actions ? '<div class="sheet-actions">' + m.actions + '</div>' : '')
+    + '</div>';
+  modalEl.classList.add('open');
+  const body = modalEl.querySelector('.sheet-body');
+  if (body) body.scrollTop = 0;
+}
+
+function runConfirm() {
+  const fn = App.pendingConfirm;
+  App.pendingConfirm = null;
+  App.modal = null;
+  renderModal();
+  if (fn) fn();
+}
+
+/* ---------- онбординг ---------- */
+function startOnboarding() {
+  App.onb = {
+    step: 1,
+    data: { name: '', sex: null, weightKg: '', goal: 'muscle', experience: 'new', days: 4, equipment: ['Штанга', 'Гантели'] }
+  };
+}
+
+function syncOnboarding() {
+  if (!App.onb) return;
+  const n = document.getElementById('onbName');
+  const w = document.getElementById('onbWeight');
+  if (n) App.onb.data.name = n.value;
+  if (w) App.onb.data.weightKg = w.value;
+}
+
+function onboardingNext() {
+  syncOnboarding();
+  const d = App.onb.data;
+  if (App.onb.step === 1) {
+    const w = num(d.weightKg);
+    if (d.weightKg !== '' && (w < 20 || w > 350)) { toast('Проверь вес: от 20 до 350 кг'); return; }
+    App.onb.step = 2;
+    render();
+    return;
+  }
+  if (App.onb.step === 2) {
+    App.onb.step = 3;
+    render();
+    return;
+  }
+  completeOnboarding();
+}
+
+function completeOnboarding() {
+  syncOnboarding();
+  const d = App.onb.data;
+  const s = Store.get();
+  const weight = d.weightKg !== '' ? num(d.weightKg) : null;
+  s.profile = {
+    name: (d.name || '').trim(),
+    sex: d.sex,
+    weightKg: weight,
+    goal: d.goal,
+    experience: d.experience,
+    equipment: d.equipment.slice()
+  };
+  s.program = {
+    format: d.days,
+    startedAt: isoDate(startOfWeek(new Date())),
+    weeks: 12
+  };
+  if (weight) {
+    s.measurements = s.measurements.filter(m => m.date !== isoDate(new Date()) || m.weight);
+    if (!s.measurements.some(m => m.date === isoDate(new Date()) && m.weight)) {
+      s.measurements.push({ id: 'm' + Date.now(), date: isoDate(new Date()), weight: String(weight), chest: '', waist: '', hips: '', arm: '' });
+    }
+  }
+  Store.save(true);
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  App.onb = null;
+  App.screen = 'home';
+  history.replaceState(null, '', '#home');
+  render();
+  toast('Программа готова. Можно тренироваться.');
+}
+
+/* ---------- тренировка ---------- */
+function parseTargetReps(reps) {
+  const m = String(reps || '').match(/\d+/);
+  return m ? Number(m[0]) : 10;
+}
+
+function makeSets(ex, spec) {
+  const last = lastSetsFor(ex.id);
+  const target = parseTargetReps(spec.reps);
+  const bodyweight = ex.bodyweight ? num((Store.get().profile || {}).weightKg) : 0;
+  const kg = last ? last.kg : (bodyweight || '');
+  const reps = last ? last.reps : target;
+  const out = [];
+  for (let i = 0; i < (spec.sets || 3); i++) {
+    out.push({ kg: kg === '' ? '' : String(kg), reps: String(reps), done: false });
+  }
+  return out;
+}
+
+function startWorkout(dayKey) {
+  const s = Store.get();
+  if (s.active) {
+    if (s.active.dayKey === dayKey) navigate('workout');
+    else toast('Сначала заверши текущую тренировку');
+    return;
+  }
+  const day = dayByKey(dayKey);
+  if (!day) { toast('День программы не найден'); return; }
+  s.active = {
+    dayKey: day.key,
+    dayTitle: day.title,
+    startedAt: Date.now(),
+    exercises: day.ex.map(spec => {
+      const ex = exById(spec.id);
+      if (!ex) return null;
+      return { id: spec.id, sets: makeSets(ex, spec) };
+    }).filter(Boolean)
+  };
+  Store.save(true);
+  App.openEx = 0;
+  App.restUntil = 0;
+  App.restTotal = 0;
+  navigate('workout');
+  toast('Тренировка началась');
+}
+
+function syncSetInputs(i, j) {
+  const s = Store.get();
+  if (!s.active || !s.active.exercises[i]) return;
+  const block = s.active.exercises[i];
+  const set = block.sets[j];
+  if (!set) return;
+  const kg = document.querySelector('[data-set-input][data-ex="' + i + '"][data-set="' + j + '"][data-field="kg"]');
+  const reps = document.querySelector('[data-set-input][data-ex="' + i + '"][data-set="' + j + '"][data-field="reps"]');
+  if (kg) set.kg = kg.value;
+  if (reps) set.reps = reps.value;
+}
+
+function checkSet(i, j) {
+  const s = Store.get();
+  if (!s.active) return;
+  const block = s.active.exercises[i];
+  if (!block) return;
+  const set = block.sets[j];
+  if (!set) return;
+  const ex = exById(block.id);
+  syncSetInputs(i, j);
+
+  if (set.done) {
+    set.done = false;
+    Store.save(true);
+    render({ keepScroll: true });
+    return;
+  }
+
+  if (!num(set.reps)) { toast(isTimeExercise(ex) ? 'Впиши секунды' : 'Впиши повторы'); return; }
+
+  if (!isTimeExercise(ex)) {
+    if (!num(set.kg) && ex && ex.bodyweight) {
+      set.kg = String(num((s.profile || {}).weightKg) || '');
+    }
+    if (!num(set.kg)) { toast('Впиши вес в килограммах'); return; }
+  }
+
+  set.done = true;
+  startRest();
+
+  if (block.sets.every(x => x.done)) {
+    const next = s.active.exercises.findIndex((x, k) => k !== i && x.sets.some(y => !y.done));
+    if (next >= 0) App.openEx = next;
+  }
+  Store.save(true);
+  render({ keepScroll: true });
+
+  const all = s.active.exercises.every(x => x.sets.every(y => y.done));
+  if (all) toast('Все подходы отмечены — можно завершать');
+}
+
+function startRest() {
+  const sec = (Store.get().settings.restSec || 120);
+  App.restTotal = sec;
+  App.restUntil = Date.now() + sec * 1000;
+}
+
+function addSet(i) {
+  const s = Store.get();
+  if (!s.active || !s.active.exercises[i]) return;
+  const block = s.active.exercises[i];
+  const ex = exById(block.id);
+  const last = block.sets[block.sets.length - 1] || {};
+  const fallback = lastSetsFor(block.id);
+  const kg = last.kg !== undefined ? last.kg : (fallback ? fallback.kg : '');
+  const reps = last.reps !== undefined ? last.reps : (isTimeExercise(ex) ? 40 : 10);
+  block.sets.push({ kg: String(kg), reps: String(reps), done: false });
+  Store.save(true);
+  render({ keepScroll: true });
+}
+
+function toggleExercise(i) {
+  App.openEx = i;
+  render({ keepScroll: true });
+}
+
+function finishSummary() {
+  const s = Store.get();
+  const a = s.active;
+  if (!a) return null;
+  let sets = 0;
+  let totalSets = 0;
+  let volume = 0;
+  const prs = [];
+
+  a.exercises.forEach(block => {
+    const ex = exById(block.id);
+    totalSets += block.sets.length;
+    const done = block.sets.filter(x => x.done);
+    sets += done.length;
+    done.forEach(x => {
+      if (!isTimeExercise(ex)) volume += num(x.kg) * num(x.reps);
+    });
+    if (!done.length || isTimeExercise(ex)) return;
+    const best = done.reduce((acc, x) => {
+      if (!acc) return x;
+      if (num(x.kg) > num(acc.kg)) return x;
+      if (num(x.kg) === num(acc.kg) && num(x.reps) > num(acc.reps)) return x;
+      return acc;
+    }, null);
+    const prior = bestSetFor(block.id);
+    if (best && prior && (num(best.kg) > prior.kg || (num(best.kg) === prior.kg && num(best.reps) > prior.reps))) {
+      prs.push({ ex, kg: num(best.kg), reps: num(best.reps) });
+    }
+  });
+
+  return {
+    sets,
+    totalSets,
+    volume,
+    prs,
+    dayTitle: a.dayTitle,
+    durationSec: Math.max(1, Math.round((Date.now() - a.startedAt) / 1000))
+  };
+}
+
+function askFinish() {
+  const sum = finishSummary();
+  if (!sum) return;
+  if (!sum.sets) { toast('Отметь хотя бы один подход'); return; }
+  openModal(UI.finishSheet(sum));
+}
+
+function finishWorkout() {
+  const s = Store.get();
+  const a = s.active;
+  if (!a) return;
+  const sum = finishSummary();
+  if (!sum || !sum.sets) { toast('Отметь хотя бы один подход'); return; }
+
+  const session = {
+    id: 's' + Date.now(),
+    date: isoDate(new Date(a.startedAt)),
+    ts: a.startedAt,
+    dayKey: a.dayKey,
+    dayTitle: a.dayTitle,
+    durationSec: sum.durationSec,
+    exercises: a.exercises.map(block => ({
+      id: block.id,
+      sets: block.sets.filter(x => x.done).map(x => ({ kg: num(x.kg), reps: num(x.reps), done: true }))
+    })).filter(x => x.sets.length),
+    prs: sum.prs.map(p => ({ exId: p.ex.id, kg: p.kg, reps: p.reps }))
+  };
+
+  s.sessions.unshift(session);
+  s.active = null;
+  App.openEx = null;
+  App.restUntil = 0;
+  App.restTotal = 0;
+  Store.save(true);
+  closeModal();
+  App.screen = 'home';
+  history.pushState(null, '', '#home');
+  render();
+  toast('Сохранено · ' + fmtNum(sum.volume) + ' кг объёма');
+}
+
+function cancelWorkout() {
+  App.pendingConfirm = function () {
+    const s = Store.get();
+    s.active = null;
+    Store.save(true);
+    App.openEx = null;
+    App.restUntil = 0;
+    render();
+    toast('Тренировка отменена');
+  };
+  openModal(UI.confirmSheet({
+    title: 'Отменить тренировку?',
+    text: 'Отмеченные подходы не попадут в историю.',
+    label: 'Отменить тренировку',
+    danger: true
+  }));
+}
+
+/* ---------- добавление упражнения ---------- */
+function addToWorkout(exId) {
+  const s = Store.get();
+  if (!s.active) return;
+  if (s.active.exercises.some(x => x.id === exId)) { toast('Это упражнение уже есть'); return; }
+  const ex = exById(exId);
+  if (!ex) return;
+  s.active.exercises.push({ id: exId, sets: makeSets(ex, { sets: 3, reps: '10' }) });
+  Store.save(true);
+  App.openEx = s.active.exercises.length - 1;
+  closeModal();
+  render({ keepScroll: true });
+  toast(ex.name + ' добавлено');
+}
+
+/* ---------- модальные сценарии ---------- */
+function openExercise(id) {
+  const ex = exById(id);
+  if (!ex) { toast('Упражнение не найдено'); return; }
+  openModal(UI.exerciseSheet(ex));
+}
+
+function openHistory() {
+  openModal(UI.historySheet());
+}
+
+function openSession(id) {
+  const session = Store.get().sessions.find(x => x.id === id);
+  if (!session) return;
+  openModal(UI.sessionSheet(session));
+}
+
+function askDeleteSession(id) {
+  App.pendingConfirm = function () {
+    const s = Store.get();
+    s.sessions = s.sessions.filter(x => x.id !== id);
+    Store.save(true);
+    App.modal = null;
+    renderModal();
+    render({ keepScroll: true });
+    toast('Тренировка удалена');
+  };
+  openModal(UI.confirmSheet({
+    title: 'Удалить тренировку?',
+    text: 'Запись исчезнет из истории и прогресса. Это действие нельзя отменить.',
+    label: 'Удалить',
+    danger: true
+  }));
+}
+
+function openMeasurements() {
+  openModal(UI.measurementsSheet());
+}
+
+function openMeasureForm() {
+  openModal(UI.measureFormSheet());
+}
+
+function saveMeasurement() {
+  const s = Store.get();
+  const weight = (document.getElementById('mWeight') || {}).value || '';
+  const chest = (document.getElementById('mChest') || {}).value || '';
+  const waist = (document.getElementById('mWaist') || {}).value || '';
+  const hips = (document.getElementById('mHips') || {}).value || '';
+  const arm = (document.getElementById('mArm') || {}).value || '';
+  if (!weight && !chest && !waist && !hips && !arm) { toast('Заполни хотя бы одно поле'); return; }
+  const w = num(weight);
+  if (weight && (w < 20 || w > 350)) { toast('Проверь вес: от 20 до 350 кг'); return; }
+
+  const clean = v => v ? String(num(v)) : '';
+  const today = isoDate(new Date());
+  const entry = s.measurements.find(m => m.date === today) || { id: 'm' + Date.now(), date: today };
+  ['weight', 'chest', 'waist', 'hips', 'arm'].forEach(key => {
+    const value = clean({ weight: weight, chest: chest, waist: waist, hips: hips, arm: arm }[key]);
+    if (value) entry[key] = value;
+  });
+  if (!s.measurements.includes(entry)) s.measurements.push(entry);
+  if (weight) s.profile.weightKg = w;
+  Store.save(true);
+  openModal(UI.measurementsSheet());
+  render({ keepScroll: true });
+  toast('Замер сохранён');
+}
+
+function openCustomForm() {
+  openModal(UI.customFormSheet());
+}
+
+function saveCustom() {
+  const s = Store.get();
+  const name = ((document.getElementById('cName') || {}).value || '').trim();
+  const muscle = (document.getElementById('cMuscle') || {}).value || 'Все';
+  const equipment = ((document.getElementById('cEquip') || {}).value || '').trim() || 'Свой вес';
+  const desc = ((document.getElementById('cDesc') || {}).value || '').trim();
+  const tip = ((document.getElementById('cTip') || {}).value || '').trim();
+  if (!name) { toast('Впиши название упражнения'); return; }
+  const ex = {
+    id: 'custom-' + Date.now(),
+    name: name,
+    muscle: muscle === 'Все' ? 'Другое' : muscle,
+    equipment: equipment,
+    tip: tip || 'Следи за техникой и дыши ровно.',
+    desc: desc || tip || 'Своё упражнение. Описание можно дополнить позже.',
+    steps: [],
+    mistakes: '',
+    tags: [muscle, equipment],
+    custom: true,
+    bodyweight: /свой вес/i.test(equipment),
+    video: '0:40'
+  };
+  s.customExercises.push(ex);
+  Store.save(true);
+  App.libFilter = 'Все';
+  App.libQuery = '';
+  closeModal();
+  navigate('library');
+  toast('Упражнение добавлено в библиотеку');
+}
+
+function openProfileForm() {
+  const p = Store.get().profile || {};
+  App.formDraft = { sex: p.sex, goal: p.goal || 'muscle' };
+  openModal(UI.profileFormSheet());
+}
+
+function saveProfile() {
+  const s = Store.get();
+  const name = ((document.getElementById('pName') || {}).value || '').trim();
+  const weight = (document.getElementById('pWeight') || {}).value || '';
+  const w = num(weight);
+  if (weight && (w < 20 || w > 350)) { toast('Проверь вес: от 20 до 350 кг'); return; }
+  s.profile = Object.assign({}, s.profile, {
+    name: name,
+    weightKg: weight ? w : null,
+    sex: App.formDraft.sex,
+    goal: App.formDraft.goal
+  });
+  Store.save(true);
+  closeModal();
+  render({ keepScroll: true });
+  toast('Профиль обновлён');
+}
+
+function openRestSettings() {
+  openModal(UI.restSheet());
+}
+
+function setRest(sec) {
+  const s = Store.get();
+  s.settings.restSec = num(sec);
+  Store.save(true);
+  openModal(UI.restSheet());
+}
+
+function openReminders() {
+  openModal(UI.reminderSheet());
+}
+
+function toggleReminderDay(dow) {
+  const s = Store.get();
+  const r = s.settings.reminder || (s.settings.reminder = { enabled: false, time: '19:00', days: [] });
+  const i = r.days.indexOf(dow);
+  if (i >= 0) r.days.splice(i, 1); else r.days.push(dow);
+  r.days.sort();
+  Store.save(true);
+  openModal(UI.reminderSheet());
+}
+
+function localNotifications() {
+  return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) || null;
+}
+
+async function scheduleReminders() {
+  const s = Store.get();
+  const r = s.settings.reminder || { enabled: false, time: '19:00', days: [] };
+  const LN = localNotifications();
+  if (!LN) return { ok: false, reason: 'no-plugin' };
+  const ids = [];
+  for (let i = 1; i <= 64; i++) ids.push(i);
+  try { await LN.cancel({ notifications: ids.map(id => ({ id: id })) }); } catch (e) { /* пусто */ }
+  if (!r.enabled || !r.days.length) return { ok: true, count: 0 };
+
+  try {
+    const perm = await LN.requestPermissions();
+    if (!perm || perm.display !== 'granted') return { ok: false, reason: 'denied' };
+  } catch (e) { return { ok: false, reason: 'denied' }; }
+
+  const parts = String(r.time || '19:00').split(':');
+  const h = num(parts[0]) || 19;
+  const m = num(parts[1]) || 0;
+  const now = new Date();
+  const notes = [];
+  for (let w = 0; w < 8 && notes.length < 40; w++) {
+    for (let d = 0; d < r.days.length; d++) {
+      const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + w * 7, h, m, 0, 0);
+      at.setDate(at.getDate() + ((r.days[d] - at.getDay() + 7) % 7));
+      if (at <= now) continue;
+      notes.push({
+        id: notes.length + 1,
+        title: 'Время тренировки',
+        body: 'Sponki BODY ждёт: открой приложение и начни.',
+        schedule: { at: at }
+      });
+    }
+  }
+  if (notes.length) {
+    try { await LN.schedule({ notifications: notes }); } catch (e) { return { ok: false, reason: 'schedule' }; }
+  }
+  return { ok: true, count: notes.length };
+}
+
+async function saveReminders() {
+  const s = Store.get();
+  const r = s.settings.reminder || (s.settings.reminder = { enabled: false, time: '19:00', days: [] });
+  const timeEl = document.getElementById('reminderTime');
+  if (timeEl && timeEl.value) r.time = timeEl.value;
+  if (!r.days.length) {
+    toast('Выбери хотя бы один день');
+    return;
+  }
+  r.enabled = true;
+  Store.save(true);
+  const res = await scheduleReminders();
+  closeModal();
+  if (res.ok) toast('Напоминания включены');
+  else if (res.reason === 'denied') toast('iOS не разрешила уведомления. Включи их в Настройках');
+  else if (res.reason === 'no-plugin') toast('Уведомления доступны в приложении на iPhone');
+  else toast('Не удалось включить уведомления');
+  render();
+}
+
+async function disableReminders() {
+  const s = Store.get();
+  if (!s.settings.reminder) s.settings.reminder = { enabled: false, time: '19:00', days: [] };
+  s.settings.reminder.enabled = false;
+  Store.save(true);
+  await scheduleReminders();
+  closeModal();
+  toast('Напоминания выключены');
+  render();
+}
+
+function cycleTheme() {
+  const s = Store.get();
+  const order = ['a', 'b', 'c'];
+  const i = order.indexOf(s.settings.theme);
+  s.settings.theme = order[(i + 1) % order.length];
+  Store.save(true);
+  applyTheme();
+  render({ keepScroll: true });
+  toast('Тема: ' + ({ a: 'тёмная', b: 'светлая', c: 'градиентная' })[s.settings.theme]);
+}
+
+function setFormat(f) {
+  const s = Store.get();
+  f = num(f);
+  if (!PROGRAM_TEMPLATES[f] || f === s.program.format) return;
+  if (s.active) {
+    App.pendingConfirm = function () {
+      s.program.format = f;
+      s.active = null;
+      App.openEx = null;
+      Store.save(true);
+      App.modal = null;
+      renderModal();
+      render();
+      toast('Формат изменён на ' + f + ' ' + plural(f, ['день', 'дня', 'дней']));
+    };
+    openModal(UI.confirmSheet({
+      title: 'Сменить формат?',
+      text: 'Активная тренировка будет отменена, потому что дни программы изменятся. История сохранится.',
+      label: 'Сменить формат'
+    }));
+    return;
+  }
+  s.program.format = f;
+  Store.save(true);
+  render({ keepScroll: true });
+  toast('Формат: ' + f + ' ' + plural(f, ['день', 'дня', 'дней']));
+}
+
+/* ---------- бэкап ---------- */
+function exportBackup() {
+  const text = Store.exportJSON();
+  const blob = new Blob([text], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'sponki-body-' + isoDate(new Date()) + '.json';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1200);
+  toast('Файл резервной копии сохранён');
+}
+
+function importBackup() {
+  const input = document.getElementById('importFile');
+  if (!input) { toast('Импорт недоступен в этом браузере'); return; }
+  input.value = '';
+  input.click();
+}
+
+async function handleImportFile(file) {
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+    const data = parsed && parsed.data ? parsed.data : parsed;
+    if (!data || typeof data !== 'object' || !('sessions' in data) && !('profile' in data)) throw new Error('bad');
+    App.pendingImport = text;
+    App.pendingConfirm = function () {
+      try {
+        Store.importJSON(text);
+        App.screen = 'home';
+        history.replaceState(null, '', '#home');
+        render();
+        toast('Данные восстановлены');
+      } catch (e) {
+        toast('Не удалось восстановить файл');
+      }
+    };
+    openModal(UI.confirmSheet({
+      title: 'Импортировать данные?',
+      text: 'Текущие данные на телефоне будут заменены содержимым файла.',
+      note: 'Сделай экспорт текущей копии, если хочешь сохранить её.',
+      label: 'Импортировать'
+    }));
+  } catch (e) {
+    toast('Это не файл резервной копии');
+  }
+}
+
+const importFileEl = document.getElementById('importFile');
+if (importFileEl) {
+  importFileEl.addEventListener('change', function () {
+    const file = importFileEl.files && importFileEl.files[0];
+    handleImportFile(file);
+  });
+}
+
+function askReset() {
+  App.pendingConfirm = function () {
+    Store.reset();
+    App.screen = 'home';
+    App.openEx = null;
+    App.restUntil = 0;
+    App.modal = null;
+    history.replaceState(null, '', location.pathname);
+    render();
+    toast('Все данные удалены');
+  };
+  openModal(UI.confirmSheet({
+    title: 'Удалить все данные?',
+    text: 'Профиль, программа, история и замеры исчезнут с этого телефона. Резервную копию можно сделать заранее.',
+    label: 'Удалить всё',
+    danger: true
+  }));
+}
+
+function fillDemo() {
+  App.pendingConfirm = function () { buildDemo(); };
+  openModal(UI.confirmSheet({
+    title: 'Заполнить демо-данными?',
+    text: 'Текущие профиль, история и замеры будут заменены демонстрационным набором за 6 недель.',
+    label: 'Заполнить',
+    danger: true
+  }));
+}
+
+function buildDemo() {
+  const s = Store.get();
+  const fmt = s.program.format || 4;
+  const tpl = PROGRAM_TEMPLATES[fmt] || PROGRAM_TEMPLATES[4];
+  const profile = s.profile || {};
+  const bodyweight = num(profile.weightKg) || 82;
+
+  s.profile = {
+    name: profile.name || 'Алекс',
+    sex: profile.sex || 'm',
+    weightKg: bodyweight,
+    goal: profile.goal || 'muscle',
+    experience: profile.experience || 'mid',
+    equipment: profile.equipment && profile.equipment.length ? profile.equipment : ['Штанга', 'Гантели', 'Блок', 'Тренажёры', 'Турник']
+  };
+
+  const start = addDays(startOfWeek(new Date()), -35);
+  const base = {
+    'bench-press': 60, 'incline-db': 22, squat: 80, rdl: 70, deadlift: 100,
+    'lat-pulldown': 55, pullup: 0, ohp: 35, 'lateral-raise': 8, curl: 12,
+    triceps: 25, 'leg-press': 120, plank: 0, crunch: 0
+  };
+  const best = {};
+  const sessions = [];
+
+  for (let w = 0; w < 6; w++) {
+    const weekStart = addDays(start, w * 7);
+    tpl.days.forEach((day, di) => {
+      const date = addDays(weekStart, day.dow - 1);
+      if (date > new Date()) return;
+      if ((w === 0 && di === tpl.days.length - 1) || (w === 2 && di === 1) || (w === 4 && di === 2)) return;
+
+      const exercises = [];
+      const prs = [];
+      day.ex.forEach(spec => {
+        const ex = exById(spec.id);
+        if (!ex) return;
+        const b = base[spec.id] || 20;
+        const weight = ex.bodyweight ? bodyweight : Math.round((b * (1 + w * 0.025)) / 2.5) * 2.5;
+        const sets = [];
+        for (let k = 0; k < spec.sets; k++) {
+          let reps;
+          if (isTimeExercise(ex)) reps = 40 + w * 3;
+          else if (ex.bodyweight) reps = /6/.test(spec.reps) ? 7 : 10;
+          else reps = parseTargetReps(spec.reps) + (k === spec.sets - 1 ? 1 : 0);
+          sets.push({ kg: weight, reps: reps, done: true });
+        }
+        exercises.push({ id: spec.id, sets });
+        if (isTimeExercise(ex)) return;
+
+        const bestSet = sets.reduce((a, x) => {
+          if (!a) return x;
+          if (x.kg > a.kg) return x;
+          if (x.kg === a.kg && x.reps > a.reps) return x;
+          return a;
+        }, null);
+        const prior = best[spec.id];
+        if (prior && (weight > prior.kg || (weight === prior.kg && bestSet.reps > prior.reps))) {
+          prs.push({ exId: spec.id, kg: weight, reps: bestSet.reps });
+        }
+        if (!prior || weight > prior.kg || (weight === prior.kg && bestSet.reps > prior.reps)) {
+          best[spec.id] = { kg: weight, reps: bestSet.reps };
+        }
+      });
+
+      sessions.push({
+        id: 'demo-' + w + '-' + di,
+        date: isoDate(date),
+        ts: date.getTime() + 18 * 3600 * 1000,
+        dayKey: day.key,
+        dayTitle: day.title,
+        durationSec: 2700 + w * 90 + di * 120,
+        exercises: exercises,
+        prs: prs
+      });
+    });
+  }
+
+  sessions.sort((a, b) => a.ts - b.ts);
+  s.sessions = sessions.reverse();
+  s.measurements = [];
+  for (let w = 0; w < 6; w++) {
+    const date = addDays(start, w * 7 + 6);
+    const weight = Math.round((bodyweight + (w < 3 ? w * 0.3 : 0.9 - (w - 3) * 0.1)) * 10) / 10;
+    s.measurements.push({
+      id: 'demo-m' + w,
+      date: isoDate(date),
+      weight: String(weight),
+      chest: String(104 + w), waist: String(84 - Math.round(w / 2)),
+      hips: '', arm: String(37 + Math.floor(w / 3))
+    });
+  }
+  s.program = { format: fmt, startedAt: isoDate(start), weeks: 12 };
+  s.settings.theme = s.settings.theme || 'a';
+  s.active = null;
+  App.screen = 'home';
+  App.openEx = null;
+  Store.save(true);
+  history.replaceState(null, '', '#home');
+  render();
+  toast('Демо-данные готовы: 6 недель истории');
+}
+
+/* ---------- установка PWA ---------- */
+function openInstall() {
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  if (standalone) { toast('Приложение уже установлено'); return; }
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  openModal(UI.installSheet({ ios: ios, canPrompt: !!App.installEvent }));
+}
+
+async function installPrompt() {
+  if (!App.installEvent) return;
+  const ev = App.installEvent;
+  App.installEvent = null;
+  ev.prompt();
+  try { await ev.userChoice; } catch (e) { /* noop */ }
+  closeModal();
+}
+
+/* ---------- фильтр библиотеки ---------- */
+function filterLibrary() {
+  const q = (App.libQuery || '').trim().toLowerCase();
+  const f = App.libFilter || 'Все';
+  document.querySelectorAll('[data-ex-row]').forEach(row => {
+    const ok = (f === 'Все' || row.dataset.muscle === f) && (!q || (row.dataset.hay || '').indexOf(q) >= 0);
+    row.hidden = !ok;
+  });
+}
+
+/* ---------- события ---------- */
+function handleAction(action, el) {
+  if (action.indexOf('onb-') === 0 && !App.onb) startOnboarding();
+  switch (action) {
+    case 'start': startWorkout(el.dataset.day); break;
+    case 'toggle-ex': toggleExercise(num(el.dataset.idx)); break;
+    case 'open-ex': openExercise(el.dataset.ex); break;
+    case 'check-set': checkSet(num(el.dataset.ex), num(el.dataset.set)); break;
+    case 'add-set': addSet(num(el.dataset.ex)); break;
+    case 'finish': askFinish(); break;
+    case 'finish-confirm': finishWorkout(); break;
+    case 'cancel-workout': cancelWorkout(); break;
+    case 'rest-plus':
+      if (App.restUntil) { App.restUntil += 15000; App.restTotal += 15; render({ keepScroll: true }); }
+      break;
+    case 'rest-skip': App.restUntil = 0; App.restTotal = 0; render({ keepScroll: true }); break;
+    case 'add-exercise': openModal(UI.addExerciseSheet()); break;
+    case 'add-to-workout': addToWorkout(el.dataset.ex); break;
+    case 'lib-filter': App.libFilter = el.dataset.muscle || 'Все'; render({ keepScroll: true }); break;
+    case 'add-custom': openCustomForm(); break;
+    case 'save-custom': saveCustom(); break;
+    case 'period': App.period = el.dataset.period || 'month'; render({ keepScroll: true }); break;
+    case 'history': openHistory(); break;
+    case 'open-session': openSession(el.dataset.id); break;
+    case 'delete-session': askDeleteSession(el.dataset.id); break;
+    case 'measurements': openMeasurements(); break;
+    case 'add-measure': openMeasureForm(); break;
+    case 'save-measure': saveMeasurement(); break;
+    case 'edit-profile': openProfileForm(); break;
+    case 'save-profile': saveProfile(); break;
+    case 'form-sex':
+      App.formDraft.sex = el.dataset.sex || null;
+      document.querySelectorAll('[data-action="form-sex"]').forEach(b => b.classList.toggle('active', (b.dataset.sex || '') === (el.dataset.sex || '')));
+      break;
+    case 'form-goal':
+      App.formDraft.goal = el.dataset.goal;
+      document.querySelectorAll('[data-action="form-goal"]').forEach(b => b.classList.toggle('sel', b.dataset.goal === el.dataset.goal));
+      break;
+    case 'rest-settings': openRestSettings(); break;
+    case 'set-rest': setRest(el.dataset.sec); break;
+    case 'reminders': openReminders(); break;
+    case 'reminder-day': toggleReminderDay(num(el.dataset.dow)); break;
+    case 'reminder-save': saveReminders(); break;
+    case 'reminder-off': disableReminders(); break;
+    case 'cycle-theme': cycleTheme(); break;
+    case 'set-format': setFormat(el.dataset.format); break;
+    case 'export': exportBackup(); break;
+    case 'import': importBackup(); break;
+    case 'demo': fillDemo(); break;
+    case 'reset': askReset(); break;
+    case 'install': openInstall(); break;
+    case 'install-prompt': installPrompt(); break;
+    case 'modal-close': closeModal(); break;
+    case 'confirm-do': runConfirm(); break;
+    case 'onb-next': onboardingNext(); break;
+    case 'onb-back': syncOnboarding(); App.onb.step = Math.max(1, App.onb.step - 1); render(); break;
+    case 'onb-skip': completeOnboarding(); break;
+    case 'onb-sex': syncOnboarding(); App.onb.data.sex = el.dataset.sex || null; render(); break;
+    case 'onb-goal': syncOnboarding(); App.onb.data.goal = el.dataset.goal; render(); break;
+    case 'onb-exp': syncOnboarding(); App.onb.data.experience = el.dataset.exp; render(); break;
+    case 'onb-days': syncOnboarding(); App.onb.data.days = num(el.dataset.days); render(); break;
+    case 'onb-equip': {
+      syncOnboarding();
+      const name = el.dataset.equip;
+      const list = App.onb.data.equipment;
+      const idx = list.indexOf(name);
+      if (idx >= 0) list.splice(idx, 1); else list.push(name);
+      render();
+      break;
+    }
+    default: break;
+  }
+}
+
+document.addEventListener('click', function (e) {
+  const go = e.target.closest('[data-go]');
+  if (go) {
+    e.preventDefault();
+    navigate(go.dataset.go);
+    return;
+  }
+  const act = e.target.closest('[data-action]');
+  if (!act || act.disabled) return;
+  e.preventDefault();
+  handleAction(act.dataset.action, act);
+});
+
+document.addEventListener('input', function (e) {
+  const t = e.target;
+  if (t.matches('[data-set-input]')) {
+    syncSetInputs(num(t.dataset.ex), num(t.dataset.set));
+    Store.save();
+    return;
+  }
+  if (t.id === 'libSearch') {
+    App.libQuery = t.value;
+    filterLibrary();
+    return;
+  }
+  if (t.id === 'onbName' || t.id === 'onbWeight') {
+    if (App.onb) App.onb.data[t.id === 'onbName' ? 'name' : 'weightKg'] = t.value;
+  }
+});
+
+document.addEventListener('change', function (e) {
+  if (e.target.id === 'exSelect') {
+    App.exChart = e.target.value;
+    render({ keepScroll: true });
+    return;
+  }
+  if (e.target.id === 'reminderTime') {
+    const s = Store.get();
+    const r = s.settings.reminder || (s.settings.reminder = { enabled: false, time: '19:00', days: [] });
+    if (e.target.value) r.time = e.target.value;
+    Store.save(true);
+  }
+});
+
+modalEl.addEventListener('click', function (e) {
+  if (e.target === modalEl) closeModal();
+});
+
+window.addEventListener('popstate', function () {
+  App.screen = currentScreen();
+  closeModal();
+  render();
+});
+
+window.addEventListener('beforeinstallprompt', function (e) {
+  e.preventDefault();
+  App.installEvent = e;
+});
+
+window.addEventListener('appinstalled', function () {
+  toast('Приложение установлено');
+});
+
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden) tick();
+});
+
+/* ---------- таймеры ---------- */
+function tick() {
+  const s = Store.get();
+  if (!s.active) return;
+
+  const wo = document.getElementById('woTimer');
+  if (wo) wo.textContent = fmtTime((Date.now() - s.active.startedAt) / 1000);
+
+  if (App.restUntil) {
+    const left = Math.max(0, Math.ceil((App.restUntil - Date.now()) / 1000));
+    const time = document.getElementById('restTime');
+    const arc = document.getElementById('restArc');
+    if (time) time.textContent = fmtTime(left);
+    if (arc) {
+      const frac = Math.max(0, Math.min(1, left / Math.max(1, App.restTotal)));
+      arc.style.strokeDashoffset = String((1 - frac) * 100);
+    }
+    if (left <= 0) {
+      App.restUntil = 0;
+      App.restTotal = 0;
+      if (App.screen === 'workout' && !App.modal) render({ keepScroll: true });
+    }
+  }
+}
+
+setInterval(tick, 1000);
+
+/* ---------- запуск ---------- */
+async function init() {
+  await Store.init();
+  App.screen = currentScreen();
+  applyTheme();
+  render();
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register('sw.js').catch(function () { /* офлайн-кэш не критичен */ });
+  }
+}
+
+init();
