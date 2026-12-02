@@ -338,6 +338,30 @@ UI.progress = function () {
 
   const prs = personalRecords(5);
 
+  const goals = s.goals || [];
+  const goalCards = goals.map(g => {
+    const gex = exById(g.exId);
+    const best = goalBestKg(g);
+    const target = num(g.targetKg);
+    const pct = target ? Math.min(100, Math.round(best / target * 100)) : 0;
+    const reached = goalReached(g);
+    return '<div class="goal-card">'
+      + '<div style="display:flex;align-items:center;gap:8px">'
+      + '<div style="flex:1;min-width:0"><b>' + esc(gex ? gex.name : g.exId) + '</b>'
+      + '<div class="muted small">' + (reached ? '🎯 Цель взята — ' + fmtKg(target) + ' кг!' : fmtKg(best) + ' → ' + fmtKg(target) + ' кг' + (g.date ? ' · до ' + fmtDay(g.date) : '')) + '</div></div>'
+      + '<button class="mini-ghost" data-action="edit-goal" data-id="' + g.id + '">Изменить</button></div>'
+      + '<div class="progress" style="margin-top:8px"><i style="width:' + pct + '%"></i></div>'
+      + '<div class="muted small" style="margin-top:4px">' + pct + '%</div>'
+      + '</div>';
+  }).join('');
+
+  const ach = evaluateAchievements();
+  const unlockedCount = ach.list.filter(a => ach.unlocked[a.id]).length;
+  const badges = ach.list.map(a => {
+    const on = !!ach.unlocked[a.id];
+    return '<div class="badge' + (on ? ' on' : '') + '"><span>' + a.icon + '</span><b>' + esc(a.title) + '</b><i>' + (on ? 'открыто' : esc(a.desc)) + '</i></div>';
+  }).join('');
+
   return '<div class="page-head"><div><div class="eyebrow">Аналитика</div><h2 class="h2">Прогресс</h2></div>'
     + '<div class="period">'
     + ['week', 'month', 'year'].map(p => '<button class="' + (p === period ? 'active' : '') + '" data-action="period" data-period="' + p + '">' + ({ week: 'Нед', month: 'Мес', year: 'Год' })[p] + '</button>').join('')
@@ -361,6 +385,12 @@ UI.progress = function () {
       + '<div class="pr-val"><b>' + fmtNum(p.kg) + ' кг</b><span>× ' + (p.reps || '—') + '</span></div></div>').join('')
       : '<div class="empty" style="padding:10px 0">Рекорды появятся после тренировок.</div>') + '</div>'
     + '<button class="btn-outline" data-action="history">' + ic('calendar') + 'История тренировок · ' + s.sessions.length + '</button>'
+
+    + '<div class="section-head"><h3 class="h3">Цели</h3><button class="link" data-action="add-goal">Добавить цель</button></div>'
+    + '<div class="card">' + (goalCards || '<div class="empty" style="padding:10px 0">Поставь цель — например, жим 100 кг. Прогресс посчитается сам.</div>') + '</div>'
+
+    + '<div class="section-head"><h3 class="h3">Достижения</h3><span class="muted small">' + unlockedCount + ' из ' + ach.list.length + '</span></div>'
+    + '<div class="badges">' + badges + '</div>'
 
     + '<div class="section-head"><h3 class="h3">Вес и замеры</h3><button class="link" data-action="measurements">Добавить</button></div>'
     + '<div class="card"><div class="metric-head"><div><div class="eyebrow">Вес тела</div>'
@@ -779,6 +809,26 @@ UI.pcExercisePicker = function (idx) {
   };
 };
 
+/* ---------- Цель ---------- */
+UI.goalFormSheet = function () {
+  const d = App.goalDraft || { id: null, exId: '', targetKg: '', date: '' };
+  const opts = allExercises().map(ex => '<option value="' + ex.id + '"' + (ex.id === d.exId ? ' selected' : '') + '>' + esc(ex.name) + '</option>').join('');
+  const best = d.exId ? goalBestKg({ exId: d.exId }) : 0;
+  return {
+    title: d.id ? 'Изменить цель' : 'Новая цель',
+    body: '<div class="onb-sub">Выбери упражнение и вес, который хочешь взять.</div>'
+      + '<label class="form-label">Упражнение</label>'
+      + '<select class="field-input" id="goalEx">' + opts + '</select>'
+      + '<label class="form-label">Цель, кг</label>'
+      + '<input class="field-input" id="goalKg" type="text" inputmode="decimal" value="' + esc(String(d.targetKg || '')) + '" placeholder="Например, 100">'
+      + '<label class="form-label">Желаемая дата (необязательно)</label>'
+      + '<input class="field-input" id="goalDate" type="date" value="' + esc(d.date || '') + '">'
+      + '<div class="sheet-note">' + (best ? 'Сейчас лучший подход: ' + fmtKg(best) + ' кг.' : 'Пока нет данных по этому упражнению.') + '</div>',
+    actions: (d.id ? '<button class="btn-ghost" data-action="del-goal" data-id="' + d.id + '">Удалить</button>' : '')
+      + '<button class="btn" data-action="save-goal">Сохранить</button>'
+  };
+};
+
 /* ---------- Тема ---------- */
 UI.themeSheet = function () {
   const cur = Store.get().settings.theme;
@@ -800,12 +850,16 @@ UI.themeSheet = function () {
 
 /* ---------- Отдых ---------- */
 UI.restSheet = function () {
-  const cur = Store.get().settings.restSec;
+  const s = Store.get();
+  const cur = s.settings.restSec;
+  const soundOn = s.settings.restSound !== false;
   const opts = [60, 90, 120, 150, 180, 240];
   return {
     title: 'Отдых между подходами',
     body: '<div class="onb-sub">Таймер запускается после отметки подхода.</div>'
-      + '<div class="chips-wrap" style="margin-top:12px">' + opts.map(v => '<button class="pick' + (v === cur ? ' active' : '') + '" data-action="set-rest" data-sec="' + v + '">' + fmtTime(v) + '</button>').join('') + '</div>',
+      + '<div class="chips-wrap" style="margin-top:12px">' + opts.map(v => '<button class="pick' + (v === cur ? ' active' : '') + '" data-action="set-rest" data-sec="' + v + '">' + fmtTime(v) + '</button>').join('') + '</div>'
+      + '<button class="menu-row" style="width:100%;margin-top:14px;border-top:1px solid var(--line);border-radius:0;padding:12px 0 0" data-action="toggle-rest-sound"><span class="menu-ic">' + ic('bell') + '</span><span class="menu-label">Звук и вибрация в конце</span><span class="menu-val">' + (soundOn ? 'вкл' : 'выкл') + '</span>' + ic('chev-r', 'chev') + '</button>'
+      + '<div class="sheet-note">В конце отдыха телефон пикнет и завибрирует. Если звук выключен — останется вибрация.</div>',
     actions: '<button class="btn" data-action="modal-close">Готово</button>'
   };
 };

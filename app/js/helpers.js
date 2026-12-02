@@ -172,6 +172,66 @@ function planStreak() {
   return { count: count, best: best, pct: pct };
 }
 
+/* ---------- Цели ---------- */
+function goalBestKg(goal) {
+  const best = bestSetFor(goal.exId);
+  return best ? num(best.kg) : 0;
+}
+
+function goalReached(goal) {
+  return num(goal.targetKg) > 0 && goalBestKg(goal) >= num(goal.targetKg);
+}
+
+/* ---------- Достижения ---------- */
+function evaluateAchievements() {
+  const s = Store.get();
+  let maxKg = 0;
+  let volume = 0;
+  let early = false;
+  s.sessions.forEach(x => {
+    volume += sessionVolume(x);
+    if (x.ts && new Date(x.ts).getHours() < 8) early = true;
+    (x.exercises || []).forEach(e => (e.sets || []).forEach(t => {
+      if (t.done && num(t.kg) > maxKg) maxKg = num(t.kg);
+    }));
+  });
+
+  const stats = {
+    sessions: s.sessions.length,
+    weeks: streakWeeks(),
+    volume: volume,
+    maxKg: maxKg,
+    early: early,
+    custom: !!(s.program.custom && s.program.custom.days && s.program.custom.days.length),
+    goalsDone: (s.goals || []).some(g => goalReached(g))
+  };
+
+  const list = [
+    { id: 'first', icon: '🎉', title: 'Первая тренировка', desc: 'Начало пути', ok: stats.sessions >= 1 },
+    { id: 's10', icon: '💪', title: '10 тренировок', desc: 'Регулярность', ok: stats.sessions >= 10 },
+    { id: 's25', icon: '🏋️', title: '25 тренировок', desc: 'Серьёзный стаж', ok: stats.sessions >= 25 },
+    { id: 's50', icon: '🏆', title: '50 тренировок', desc: 'Половина сотни', ok: stats.sessions >= 50 },
+    { id: 'streak4', icon: '🔥', title: 'Месяц без пропусков', desc: 'Серия 4 недели', ok: stats.weeks >= 4 },
+    { id: 'streak8', icon: '⚡', title: 'Серия 8 недель', desc: 'Два месяца подряд', ok: stats.weeks >= 8 },
+    { id: 'vol100', icon: '📦', title: '100 000 кг', desc: 'Суммарный объём', ok: stats.volume >= 100000 },
+    { id: 'kg100', icon: '💥', title: 'Сотка', desc: 'Подход со 100 кг', ok: stats.maxKg >= 100 },
+    { id: 'early', icon: '🌅', title: 'Ранняя пташка', desc: 'Тренировка до 8 утра', ok: stats.early },
+    { id: 'custom', icon: '🛠', title: 'Свой путь', desc: 'Своя программа', ok: stats.custom },
+    { id: 'goal', icon: '🎯', title: 'Цель взята', desc: 'Достигнута цель', ok: stats.goalsDone }
+  ];
+
+  const unlocked = s.achievements;
+  const fresh = [];
+  list.forEach(a => {
+    if (a.ok && !unlocked[a.id]) {
+      unlocked[a.id] = Date.now();
+      fresh.push(a);
+    }
+  });
+  if (fresh.length) Store.save(true);
+  return { list: list, unlocked: unlocked, fresh: fresh };
+}
+
 function progressStep() {
   const s = Store.get();
   const custom = s.program && s.program.custom;

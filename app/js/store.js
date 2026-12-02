@@ -12,8 +12,10 @@ const Store = (() => {
     return {
       version: 1,
       profile: null,
-      settings: { theme: 'a', restSec: 150, installHint: true, reminder: { enabled: false, time: '19:00', days: [1, 3, 5] } },
+      settings: { theme: 'a', restSec: 150, installHint: true, restSound: true, reminder: { enabled: false, time: '19:00', days: [1, 3, 5] } },
       program: { format: 4, startedAt: null, weeks: 12, custom: null, progressStep: 2.5, saved: [] },
+      goals: [],
+      achievements: {},
       customExercises: [],
       sessions: [],
       measurements: [],
@@ -29,6 +31,8 @@ const Store = (() => {
     s.sessions = Array.isArray(s.sessions) ? s.sessions : [];
     s.measurements = Array.isArray(s.measurements) ? s.measurements : [];
     s.customExercises = Array.isArray(s.customExercises) ? s.customExercises : [];
+    s.goals = Array.isArray(s.goals) ? s.goals : [];
+    s.achievements = s.achievements && typeof s.achievements === 'object' ? s.achievements : {};
     return s;
   }
 

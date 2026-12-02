@@ -424,6 +424,7 @@ function finishWorkout() {
   history.pushState(null, '', '#home');
   render();
   toast('Сохранено · ' + fmtNum(sum.volume) + ' кг объёма');
+  announceAchievements();
 }
 
 function cancelWorkout() {
@@ -1523,6 +1524,21 @@ function handleAction(action, el) {
       break;
     case 'rest-settings': openRestSettings(); break;
     case 'set-rest': setRest(el.dataset.sec); break;
+    case 'toggle-rest-sound': {
+      const s2 = Store.get();
+      s2.settings.restSound = !(s2.settings.restSound !== false);
+      Store.save(true);
+      openModal(UI.restSheet());
+      if (s2.settings.restSound) {
+        unlockRestAudio();
+        restAlarm();
+      }
+      break;
+    }
+    case 'add-goal': openGoalForm(null); break;
+    case 'edit-goal': openGoalForm(el.dataset.id); break;
+    case 'save-goal': saveGoal(); break;
+    case 'del-goal': deleteGoal(el.dataset.id); break;
     case 'reminders': openReminders(); break;
     case 'reminder-day': toggleReminderDay(num(el.dataset.dow)); break;
     case 'reminder-save': saveReminders(); break;
@@ -1710,6 +1726,113 @@ document.addEventListener('visibilitychange', function () {
   if (!document.hidden) tick();
 });
 
+function announceAchievements() {
+  const res = evaluateAchievements();
+  if (res.fresh.length) {
+    toast('🏆 Достижение: ' + res.fresh[0].title + (res.fresh.length > 1 ? ' и ещё ' + (res.fresh.length - 1) : ''));
+  }
+}
+
+/* ---------- Цели ---------- */
+function openGoalForm(id) {
+  const s = Store.get();
+  const g = id ? (s.goals || []).find(x => x.id === id) : null;
+  const firstEx = allExercises()[0];
+  App.goalDraft = g
+    ? JSON.parse(JSON.stringify(g))
+    : { id: null, exId: firstEx ? firstEx.id : '', targetKg: '', date: '' };
+  openModal(UI.goalFormSheet());
+}
+
+function saveGoal() {
+  const s = Store.get();
+  const d = App.goalDraft || {};
+  const exId = (document.getElementById('goalEx') || {}).value || d.exId;
+  const target = num((document.getElementById('goalKg') || {}).value);
+  const date = (document.getElementById('goalDate') || {}).value || '';
+  if (!exId || !target) {
+    toast('Выбери упражнение и вес цели');
+    return;
+  }
+  const entry = { id: d.id || ('g-' + Date.now()), exId: exId, targetKg: target, date: date, ts: d.ts || Date.now() };
+  const list = s.goals || (s.goals = []);
+  const idx = list.findIndex(x => x.id === entry.id);
+  if (idx >= 0) list[idx] = entry; else list.push(entry);
+  Store.save(true);
+  closeModal();
+  render({ keepScroll: true });
+  toast('Цель сохранена');
+  announceAchievements();
+}
+
+function deleteGoal(id) {
+  const s = Store.get();
+  App.pendingConfirm = function () {
+    s.goals = (s.goals || []).filter(x => x.id !== id);
+    Store.save(true);
+    App.modal = null;
+    renderModal();
+    render({ keepScroll: true });
+    toast('Цель удалена');
+  };
+  openModal(UI.confirmSheet({
+    title: 'Удалить цель?',
+    text: 'Цель исчезнет из списка. Сам прогресс останется в истории.',
+    label: 'Удалить',
+    danger: true
+  }));
+}
+
+/* ---------- звук и вибрация отдыха ---------- */
+let restAudioCtx = null;
+
+let userGestured = false;
+
+function unlockRestAudio() {
+  userGestured = true;
+  try {
+    if (!restAudioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      restAudioCtx = new Ctx();
+    }
+    if (restAudioCtx.state === 'suspended') restAudioCtx.resume();
+  } catch (e) { /* пусто */ }
+}
+
+function restAlarm() {
+  const s = Store.get();
+  const soundOn = !s.settings || s.settings.restSound !== false;
+  try {
+    if (userGestured && navigator.vibrate) navigator.vibrate([180, 90, 180]);
+  } catch (e) { /* пусто */ }
+  if (!soundOn) return;
+  try {
+    unlockRestAudio();
+    if (!restAudioCtx) return;
+    const ctx = restAudioCtx;
+    const beep = function (freq, start, dur) {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.value = freq;
+      const t0 = ctx.currentTime + start;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.22, t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g);
+      g.connect(ctx.destination);
+      o.start(t0);
+      o.stop(t0 + dur + 0.05);
+    };
+    beep(880, 0, 0.18);
+    beep(660, 0.24, 0.24);
+  } catch (e) { /* пусто */ }
+}
+
+document.addEventListener('pointerdown', unlockRestAudio, { once: true });
+document.addEventListener('click', unlockRestAudio, { once: true });
+
 /* ---------- таймеры ---------- */
 function tick() {
   const s = Store.get();
@@ -1730,6 +1853,7 @@ function tick() {
     if (left <= 0) {
       App.restUntil = 0;
       App.restTotal = 0;
+      restAlarm();
       if (App.screen === 'workout' && !App.modal) render({ keepScroll: true });
     }
   }
@@ -1743,6 +1867,7 @@ async function init() {
   App.screen = currentScreen();
   applyTheme();
   render();
+  evaluateAchievements();
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     navigator.serviceWorker.register('sw.js').catch(function () { /* офлайн-кэш не критичен */ });
   }

@@ -262,6 +262,17 @@
   .saved-actions{display:flex;gap:5px;flex:0 0 auto}
   .saved-actions .mini-btn,.saved-actions .mini-ghost{height:26px;padding:0 9px;font-size:8.5px;font-weight:650;border-radius:8px;border:1px solid var(--line);background:var(--surface2);color:var(--muted)}
   .saved-actions .mini-btn{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .goal-card{padding:11px 0;border-top:1px solid var(--line)}
+  .goal-card:first-child{border-top:0;padding-top:2px}
+  .goal-card b{font-size:11px}
+  .goal-card .progress{height:6px;border-radius:99px;background:var(--surface2);overflow:hidden}
+  .goal-card .progress i{display:block;height:100%;border-radius:99px;background:var(--accent)}
+  .badges{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:2px}
+  .badge{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px;border-radius:13px;background:var(--surface2);border:1px solid var(--line);text-align:center;opacity:.5}
+  .badge.on{opacity:1;border-color:var(--accent);background:var(--accent-soft)}
+  .badge span{font-size:22px;line-height:1}
+  .badge b{font-size:8.5px;font-weight:700;line-height:1.25}
+  .badge i{font-style:normal;font-size:7px;color:var(--muted);line-height:1.2}
   .seg{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:8px}
   .seg button{height:35px;border-radius:9px;background:var(--surface);border:1px solid var(--line);color:var(--muted);font-size:10px;font-weight:650}
   .seg button.active{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
