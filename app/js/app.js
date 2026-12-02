@@ -1655,6 +1655,13 @@ document.addEventListener('input', function (e) {
     filterLibrary();
     return;
   }
+  if (t.id === 'pickSearch') {
+    const q = t.value.trim().toLowerCase();
+    document.querySelectorAll('[data-pick-row]').forEach(r => {
+      r.hidden = q ? String(r.dataset.hay || '').indexOf(q) < 0 : false;
+    });
+    return;
+  }
   if (t.id === 'onbName' || t.id === 'onbWeight') {
     if (App.onb) App.onb.data[t.id === 'onbName' ? 'name' : 'weightKg'] = t.value;
   }

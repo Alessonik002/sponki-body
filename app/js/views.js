@@ -801,7 +801,8 @@ UI.pcExercisePicker = function (idx) {
   const used = day.ex.map(e => e.id);
   const rows = allExercises().map(ex => {
     const dis = used.indexOf(ex.id) >= 0;
-    return '<button class="ex" data-action="pc-ex-pick" data-idx="' + idx + '" data-ex="' + ex.id + '"' + (dis ? ' disabled' : '') + '>'
+    const hay = (ex.name + ' ' + ex.muscle + ' ' + (ex.equipment || '')).toLowerCase();
+    return '<button class="ex" data-action="pc-ex-pick" data-idx="' + idx + '" data-ex="' + ex.id + '" data-pick-row data-hay="' + esc(hay) + '"' + (dis ? ' disabled' : '') + '>'
       + '<span class="ex-icon">' + ic(ex.bodyweight ? 'activity' : 'dumbbell') + '</span>'
       + '<span style="flex:1;min-width:0"><span class="ex-name">' + esc(ex.name) + (dis ? ' <span class="tag">добавлено</span>' : '') + '</span>'
       + '<span class="ex-meta">' + esc(ex.muscle) + ' · ' + esc(ex.equipment || 'Свой вес') + '</span></span>'
@@ -810,6 +811,7 @@ UI.pcExercisePicker = function (idx) {
   return {
     title: 'Добавить упражнение',
     body: '<div class="onb-sub">Выбери упражнение для этого дня.</div>'
+      + '<label class="search">' + ic('search') + '<input id="pickSearch" type="search" placeholder="Поиск упражнения" style="flex:1;min-width:0;border:0;background:none;outline:none;font-size:10.5px;color:inherit"></label>'
       + '<div class="card list" style="margin-top:10px">' + rows + '</div>',
     actions: '<button class="btn" data-action="pc-day-edit" data-idx="' + idx + '">Назад</button>'
   };
@@ -933,7 +935,8 @@ UI.addExerciseSheet = function () {
   const used = active ? active.exercises.map(e => e.id) : [];
   const rows = allExercises().map(ex => {
     const dis = used.indexOf(ex.id) >= 0;
-    return '<button class="ex" data-action="add-to-workout" data-ex="' + ex.id + '"' + (dis ? ' disabled style="opacity:.45"' : '') + '>'
+    const hay = (ex.name + ' ' + ex.muscle + ' ' + (ex.equipment || '')).toLowerCase();
+    return '<button class="ex" data-action="add-to-workout" data-ex="' + ex.id + '" data-pick-row data-hay="' + esc(hay) + '"' + (dis ? ' disabled style="opacity:.45"' : '') + '>'
       + '<span class="ex-icon">' + ic(ex.bodyweight ? 'activity' : 'dumbbell') + '</span>'
       + '<span style="flex:1;min-width:0"><span class="ex-name">' + esc(ex.name) + '</span>'
       + '<span class="ex-meta">' + esc(ex.muscle) + ' · ' + esc(ex.equipment || 'Свой вес') + '</span></span>'
@@ -941,7 +944,8 @@ UI.addExerciseSheet = function () {
   }).join('');
   return {
     title: 'Добавить упражнение',
-    body: '<div class="card list" style="margin-top:2px">' + rows + '</div>',
+    body: '<label class="search">' + ic('search') + '<input id="pickSearch" type="search" placeholder="Поиск упражнения" style="flex:1;min-width:0;border:0;background:none;outline:none;font-size:10.5px;color:inherit"></label>'
+      + '<div class="card list" style="margin-top:10px">' + rows + '</div>',
     actions: '<button class="btn" data-action="modal-close">Закрыть</button>'
   };
 };
@@ -951,7 +955,8 @@ UI.replaceExerciseSheet = function (idx) {
   const cur = active && active.exercises[idx];
   const rows = allExercises().map(ex => {
     const dis = cur && ex.id === cur.id;
-    return '<button class="ex" data-action="replace-ex-pick" data-idx="' + idx + '" data-ex="' + ex.id + '"' + (dis ? ' disabled style="opacity:.45"' : '') + '>'
+    const hay = (ex.name + ' ' + ex.muscle + ' ' + (ex.equipment || '')).toLowerCase();
+    return '<button class="ex" data-action="replace-ex-pick" data-idx="' + idx + '" data-ex="' + ex.id + '" data-pick-row data-hay="' + esc(hay) + '"' + (dis ? ' disabled style="opacity:.45"' : '') + '>'
       + '<span class="ex-icon">' + ic(ex.bodyweight ? 'activity' : 'dumbbell') + '</span>'
       + '<span style="flex:1;min-width:0"><span class="ex-name">' + esc(ex.name) + '</span>'
       + '<span class="ex-meta">' + esc(ex.muscle) + ' · ' + esc(ex.equipment || 'Свой вес') + '</span></span>'
@@ -960,7 +965,8 @@ UI.replaceExerciseSheet = function (idx) {
   return {
     title: 'Заменить упражнение',
     body: '<div class="onb-sub">Выбери новое упражнение вместо текущего. Подходы останутся.</div>'
-      + '<div class="card list" style="margin-top:2px">' + rows + '</div>',
+      + '<label class="search">' + ic('search') + '<input id="pickSearch" type="search" placeholder="Поиск упражнения" style="flex:1;min-width:0;border:0;background:none;outline:none;font-size:10.5px;color:inherit"></label>'
+      + '<div class="card list" style="margin-top:10px">' + rows + '</div>',
     actions: '<button class="btn" data-action="modal-close">Закрыть</button>'
   };
 };
