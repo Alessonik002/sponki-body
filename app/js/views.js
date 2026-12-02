@@ -423,7 +423,6 @@ UI.profile = function () {
     + '<button class="menu-row" data-action="program-open-editor"><span class="menu-ic">' + ic('plus') + '</span><span class="menu-label">Своя программа</span><span class="menu-val">' + (s.program.custom ? 'редактировать' : 'создать') + '</span>' + ic('chev-r', 'chev') + '</button>'
     + '<button class="menu-row" data-action="theme-picker"><span class="menu-ic">' + ic('settings') + '</span><span class="menu-label">Тема</span><span class="menu-val">' + esc(themeLabel) + '</span>' + ic('chev-r', 'chev') + '</button>'
     + '<button class="menu-row" data-action="rest-settings"><span class="menu-ic">' + ic('timer') + '</span><span class="menu-label">Отдых между подходами</span><span class="menu-val">' + fmtTime(s.settings.restSec) + '</span>' + ic('chev-r', 'chev') + '</button>'
-    + '<button class="menu-row" data-action="reminders"><span class="menu-ic">' + ic('bell') + '</span><span class="menu-label">Напоминания</span><span class="menu-val">' + (s.settings.reminder && s.settings.reminder.enabled ? esc(s.settings.reminder.time) : 'выкл') + '</span>' + ic('chev-r', 'chev') + '</button>'
     + (isNativeApp() ? '' : '<button class="menu-row" data-action="install"><span class="menu-ic">' + ic('download') + '</span><span class="menu-label">Установить на телефон</span><span class="menu-val">' + (install ? 'как приложение' : 'установлено') + '</span>' + ic('chev-r', 'chev') + '</button>')
     + '</div>'
 
