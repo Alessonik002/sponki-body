@@ -1587,11 +1587,47 @@ function handleAction(action, el) {
       openModal(UI.pcDaySheet(idx));
       break;
     }
-    case 'pc-ex-add': openModal(UI.pcExercisePicker(num(el.dataset.idx))); break;
+    case 'pc-ex-add': App.pcPicked = []; openModal(UI.pcExercisePicker(num(el.dataset.idx))); break;
     case 'pc-ex-pick': {
+      const id = el.dataset.ex;
+      const list = App.pcPicked || (App.pcPicked = []);
+      const i = list.indexOf(id);
+      if (i >= 0) list.splice(i, 1); else list.push(id);
+      const sel = list.indexOf(id) >= 0;
+      el.classList.toggle('sel', sel);
+      const check = el.querySelector('.pick-check');
+      if (check) check.innerHTML = sel ? ic('check') : '';
+      const btn = document.getElementById('pcAddBtn');
+      if (btn) btn.textContent = list.length ? 'Добавить (' + list.length + ')' : 'Добавить';
+      break;
+    }
+    case 'pc-ex-add-selected': {
       const idx = num(el.dataset.idx);
-      App.programDraft.days[idx].ex.push({ id: el.dataset.ex, sets: 3, reps: '8–12' });
+      const day = App.programDraft.days[idx];
+      const picked = App.pcPicked || [];
+      let added = 0;
+      picked.forEach(id => {
+        if (!day.ex.some(e => e.id === id)) {
+          day.ex.push({ id: id, sets: 3, reps: '8–12' });
+          added++;
+        }
+      });
+      App.pcPicked = [];
       openModal(UI.pcDaySheet(idx));
+      toast(added ? 'Добавлено упражнений: ' + added : 'Ничего не выбрано');
+      break;
+    }
+    case 'pc-ex-up':
+    case 'pc-ex-down': {
+      const day = App.programDraft.days[num(el.dataset.idx)];
+      const i = num(el.dataset.i);
+      const j = el.dataset.action === 'pc-ex-up' ? i - 1 : i + 1;
+      if (day && j >= 0 && j < day.ex.length) {
+        const t = day.ex[i];
+        day.ex[i] = day.ex[j];
+        day.ex[j] = t;
+        openModal(UI.pcDaySheet(num(el.dataset.idx)));
+      }
       break;
     }
     case 'pc-ex-del': {

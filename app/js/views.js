@@ -774,6 +774,8 @@ UI.pcDaySheet = function (idx) {
   const exRows = day.ex.map((e, i) => {
     const ex = exById(e.id);
     return '<div class="pc-ex-row">'
+      + '<button class="mini-ghost" data-action="pc-ex-up" data-idx="' + idx + '" data-i="' + i + '"' + (i === 0 ? ' disabled' : '') + ' aria-label="Выше">↑</button>'
+      + '<button class="mini-ghost" data-action="pc-ex-down" data-idx="' + idx + '" data-i="' + i + '"' + (i === day.ex.length - 1 ? ' disabled' : '') + ' aria-label="Ниже">↓</button>'
       + '<div class="pc-ex-name">' + esc(ex ? ex.name : e.id) + '</div>'
       + '<label class="pc-field"><span>Подх.</span><input type="text" inputmode="numeric" value="' + esc(String(e.sets)) + '" data-pc-input data-day="' + idx + '" data-i="' + i + '" data-field="sets"></label>'
       + '<label class="pc-field"><span>Повт</span><input type="text" value="' + esc(String(e.reps)) + '" data-pc-input data-day="' + idx + '" data-i="' + i + '" data-field="reps"></label>'
@@ -799,21 +801,25 @@ UI.pcDaySheet = function (idx) {
 UI.pcExercisePicker = function (idx) {
   const day = App.programDraft.days[idx];
   const used = day.ex.map(e => e.id);
+  const picked = App.pcPicked || [];
   const rows = allExercises().map(ex => {
     const dis = used.indexOf(ex.id) >= 0;
+    const sel = picked.indexOf(ex.id) >= 0;
     const hay = (ex.name + ' ' + ex.muscle + ' ' + (ex.equipment || '')).toLowerCase();
-    return '<button class="ex" data-action="pc-ex-pick" data-idx="' + idx + '" data-ex="' + ex.id + '" data-pick-row data-hay="' + esc(hay) + '"' + (dis ? ' disabled' : '') + '>'
+    return '<button class="ex pick-ex' + (sel ? ' sel' : '') + '" data-action="pc-ex-pick" data-idx="' + idx + '" data-ex="' + ex.id + '" data-pick-row data-hay="' + esc(hay) + '"' + (dis ? ' disabled' : '') + '>'
+      + '<span class="pick-check">' + (sel ? ic('check') : '') + '</span>'
       + '<span class="ex-icon">' + ic(ex.bodyweight ? 'activity' : 'dumbbell') + '</span>'
       + '<span style="flex:1;min-width:0"><span class="ex-name">' + esc(ex.name) + (dis ? ' <span class="tag">добавлено</span>' : '') + '</span>'
       + '<span class="ex-meta">' + esc(ex.muscle) + ' · ' + esc(ex.equipment || 'Свой вес') + '</span></span>'
-      + ic('chev-r', 'chev') + '</button>';
+      + '</button>';
   }).join('');
   return {
-    title: 'Добавить упражнение',
-    body: '<div class="onb-sub">Выбери упражнение для этого дня.</div>'
+    title: 'Добавить упражнения',
+    body: '<div class="onb-sub">Отметь нужные галочками и нажми «Добавить».</div>'
       + '<label class="search">' + ic('search') + '<input id="pickSearch" type="search" placeholder="Поиск упражнения" style="flex:1;min-width:0;border:0;background:none;outline:none;font-size:10.5px;color:inherit"></label>'
       + '<div class="card list" style="margin-top:10px">' + rows + '</div>',
-    actions: '<button class="btn" data-action="pc-day-edit" data-idx="' + idx + '">Назад</button>'
+    actions: '<button class="btn-ghost" data-action="pc-day-edit" data-idx="' + idx + '">Назад</button>'
+      + '<button class="btn" data-action="pc-ex-add-selected" data-idx="' + idx + '" id="pcAddBtn">Добавить' + (picked.length ? ' (' + picked.length + ')' : '') + '</button>'
   };
 };
 
