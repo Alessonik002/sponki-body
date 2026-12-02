@@ -13,7 +13,7 @@ const Store = (() => {
       version: 1,
       profile: null,
       settings: { theme: 'a', restSec: 150, installHint: true, reminder: { enabled: false, time: '19:00', days: [1, 3, 5] } },
-      program: { format: 4, startedAt: null, weeks: 12 },
+      program: { format: 4, startedAt: null, weeks: 12, custom: null },
       customExercises: [],
       sessions: [],
       measurements: [],
@@ -152,6 +152,9 @@ function exById(id) {
 }
 
 function programDays(format) {
+  const s = Store.get();
+  const custom = s && s.program && s.program.custom;
+  if (custom && custom.days && custom.days.length) return custom.days;
   return (PROGRAM_TEMPLATES[format] || PROGRAM_TEMPLATES[4]).days;
 }
 

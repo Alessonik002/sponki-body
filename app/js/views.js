@@ -88,7 +88,7 @@ UI.home = function () {
     + '<button class="avatar" data-go="profile" aria-label="Профиль">' + esc(UI.initials(name)) + '</button></div>'
 
     + '<div class="card"><div class="week-head"><div><div class="eyebrow">Текущая неделя</div>'
-    + '<div class="week-title">' + (PROGRAM_TEMPLATES[fmt] || PROGRAM_TEMPLATES[4]).name + ' <span class="tag">Неделя ' + weekNo + '</span></div>'
+    + '<div class="week-title">' + esc(programTitle()) + ' <span class="tag">Неделя ' + weekNo + '</span></div>'
     + '<div class="week-note">Выполнено ' + week.done + ' из ' + week.planned + ' ' + plural(week.planned, ['тренировки', 'тренировок', 'тренировок']) + '</div></div>'
     + UI.ring(week.done, week.planned) + '</div>'
     + '<div class="days">' + days + '</div>'
@@ -212,43 +212,57 @@ UI.program = function () {
   const s = Store.get();
   const fmt = s.program.format;
   const tpl = PROGRAM_TEMPLATES[fmt] || PROGRAM_TEMPLATES[4];
+  const custom = s.program.custom;
+  const daysList = programDays(fmt);
   const week = weekInfo();
   const weekNo = programWeek();
-  const totalWorkouts = tpl.days.length * s.program.weeks;
+  const totalWorkouts = daysList.length * s.program.weeks;
   const doneTotal = Store.get().sessions.length;
   const pct = totalWorkouts ? Math.min(100, Math.round(doneTotal / totalWorkouts * 100)) : 0;
   const nw = nextWorkout();
+  const progName = custom ? custom.name : tpl.name;
+  const progNote = custom
+    ? 'Своя программа · ' + daysList.length + ' ' + plural(daysList.length, ['день', 'дня', 'дней']) + ' в неделю'
+    : tpl.note;
 
   const formats = [3, 4, 6].map(f => {
     const t = PROGRAM_TEMPLATES[f];
     const names = { 3: 'Всё тело', 4: 'Верх / низ', 6: 'Жим / тяга / ноги' };
-    return '<button class="format-card' + (f === fmt ? ' active' : '') + '" data-action="set-format" data-format="' + f + '"><b>' + f + ' ' + plural(f, ['день', 'дня', 'дней']) + '</b><span>' + names[f] + '</span></button>';
+    return '<button class="format-card' + (f === fmt && !custom ? ' active' : '') + '" data-action="set-format" data-format="' + f + '"><b>' + f + ' ' + plural(f, ['день', 'дня', 'дней']) + '</b><span>' + names[f] + '</span></button>';
   }).join('');
 
-  const days = tpl.days.map(d => {
+  const days = daysList.map(d => {
     const today = isSameDay(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()), addDays(startOfWeek(), d.dow - 1));
     const done = sessionsInWeek().some(x => x.dayKey === d.key);
     const isNext = nw && nw.day.key === d.key;
     return '<div class="pday' + (today ? ' today' : '') + '">'
       + '<div class="pday-date">' + WEEKDAYS_SHORT[d.dow % 7] + '</div>'
-      + '<div class="pday-info"><b>' + d.title + '</b><span>' + d.ex.length + ' упражнений · ' + d.focus + '</span></div>'
+      + '<div class="pday-info"><b>' + esc(d.title) + '</b><span>' + d.ex.length + ' ' + plural(d.ex.length, ['упражнение', 'упражнения', 'упражнений']) + (d.focus ? ' · ' + esc(d.focus) : '') + '</span></div>'
       + (done ? '<div class="pday-status">' + ic('check') + 'Выполнено</div>'
-        : isNext ? '<button class="mini-btn" data-action="start" data-day="' + d.key + '">Начать</button>'
-          : '<button class="mini-ghost" data-action="start" data-day="' + d.key + '">Начать</button>')
+        : isNext ? '<button class="mini-btn" data-action="start" data-day="' + esc(d.key) + '">Начать</button>'
+          : '<button class="mini-ghost" data-action="start" data-day="' + esc(d.key) + '">Начать</button>')
       + '</div>';
   }).join('');
 
+  const customBlock = custom
+    ? '<div class="format-note" style="margin-top:10px;display:flex;gap:8px">'
+      + '<button class="btn-outline" style="flex:1" data-action="program-custom-edit">Редактировать</button>'
+      + '<button class="btn-outline" style="flex:1;color:#FF7A6B" data-action="program-custom-del">Удалить свою</button></div>'
+    : '<button class="btn-outline" style="width:100%;margin-top:10px" data-action="program-custom-new">' + ic('plus') + 'Создать свою программу</button>';
+
   return '<div class="page-head"><button class="icon-btn" data-go="profile" aria-label="Назад">' + ic('chev-l') + '</button><div style="flex:1"><div class="eyebrow">План</div><h2 class="h2">Программа</h2></div>'
-    + '<span class="tag tag-accent">Активна</span></div>'
-    + '<div class="card prog-hero"><div class="prog-title">' + tpl.name + '</div>'
-    + '<div class="prog-sub">' + tpl.note + '</div>'
+    + '<span class="tag tag-accent">' + (custom ? 'Своя' : 'Активна') + '</span></div>'
+    + '<div class="card prog-hero"><div class="prog-title">' + esc(progName) + '</div>'
+    + '<div class="prog-sub">' + esc(progNote) + '</div>'
     + '<div class="prog-meta" style="margin-top:10px"><span>' + s.program.weeks + ' недель · ' + totalWorkouts + ' ' + plural(totalWorkouts, ['тренировка', 'тренировки', 'тренировок']) + '</span><span>Неделя ' + weekNo + ' из ' + s.program.weeks + '</span></div>'
     + '<div class="progress"><i style="width:' + pct + '%"></i></div>'
     + '<div class="prog-meta"><span>' + doneTotal + ' выполнено</span><span>' + pct + '% пройдено</span></div></div>'
 
-    + '<div class="section-head"><h3 class="h3">Формат тренировок</h3><span class="muted small">можно менять</span></div>'
+    + customBlock
+
+    + '<div class="section-head"><h3 class="h3">Формат тренировок</h3><span class="muted small">готовые шаблоны</span></div>'
     + '<div class="format-grid">' + formats + '</div>'
-    + '<div class="format-note">' + tpl.note + ' История сохраняется при смене формата.</div>'
+    + '<div class="format-note">' + tpl.note + ' История сохраняется при смене формата. Смена формата заменит свою программу.</div>'
 
     + '<div class="section-head"><h3 class="h3">Дни недели</h3><span class="muted small">' + week.done + ' из ' + week.planned + '</span></div>'
     + '<div class="card list">' + days + '</div>'
@@ -366,7 +380,7 @@ UI.profile = function () {
     + '<div class="section-head"><h3 class="h3">Настройки</h3></div>'
     + '<div class="card list">'
     + '<button class="menu-row" data-action="measurements"><span class="menu-ic">' + ic('target') + '</span><span class="menu-label">Цели и замеры</span><span class="menu-val">' + (s.profile && s.profile.weightKg ? String(s.profile.weightKg).replace('.', ',') + ' кг' : '—') + '</span>' + ic('chev-r', 'chev') + '</button>'
-    + '<button class="menu-row" data-go="program"><span class="menu-ic">' + ic('layers') + '</span><span class="menu-label">Моя программа</span><span class="menu-val">' + (PROGRAM_TEMPLATES[s.program.format] || {}).name + '</span>' + ic('chev-r', 'chev') + '</button>'
+    + '<button class="menu-row" data-go="program"><span class="menu-ic">' + ic('layers') + '</span><span class="menu-label">Моя программа</span><span class="menu-val">' + esc(programTitle()) + '</span>' + ic('chev-r', 'chev') + '</button>'
     + '<button class="menu-row" data-action="theme-picker"><span class="menu-ic">' + ic('settings') + '</span><span class="menu-label">Тема</span><span class="menu-val">' + esc(themeLabel) + '</span>' + ic('chev-r', 'chev') + '</button>'
     + '<button class="menu-row" data-action="rest-settings"><span class="menu-ic">' + ic('timer') + '</span><span class="menu-label">Отдых между подходами</span><span class="menu-val">' + fmtTime(s.settings.restSec) + '</span>' + ic('chev-r', 'chev') + '</button>'
     + '<button class="menu-row" data-action="reminders"><span class="menu-ic">' + ic('bell') + '</span><span class="menu-label">Напоминания</span><span class="menu-val">' + (s.settings.reminder && s.settings.reminder.enabled ? esc(s.settings.reminder.time) : 'выкл') + '</span>' + ic('chev-r', 'chev') + '</button>'
@@ -614,6 +628,77 @@ UI.profileFormSheet = function () {
       + '<div class="sheet-note">Вес нужен для упражнений со своим весом и расчёта объёма.</div>',
     actions: '<button class="btn-ghost" data-action="modal-close">Отмена</button>'
       + '<button class="btn" data-action="save-profile">Сохранить</button>'
+  };
+};
+
+/* ---------- Своя программа ---------- */
+UI.programEditorSheet = function () {
+  const d = App.programDraft || { name: '', days: [] };
+  const rows = d.days.map((day, i) => '<div class="pday">'
+    + '<div class="pday-date">' + WEEKDAYS_SHORT[day.dow % 7] + '</div>'
+    + '<div class="pday-info"><b>' + esc(day.title || 'День ' + (i + 1)) + '</b><span>' + day.ex.length + ' ' + plural(day.ex.length, ['упражнение', 'упражнения', 'упражнений']) + '</span></div>'
+    + '<button class="mini-btn" data-action="pc-day-edit" data-idx="' + i + '">Изменить</button>'
+    + '<button class="mini-ghost" data-action="pc-day-del" data-idx="' + i + '" aria-label="Удалить день">' + ic('x') + '</button>'
+    + '</div>').join('');
+  return {
+    title: 'Своя программа',
+    body: '<div class="onb-sub">Собери программу сам: дни недели и упражнения с подходами.</div>'
+      + '<label class="form-label">Название программы</label>'
+      + '<input class="field-input" id="pcName" type="text" value="' + esc(d.name || '') + '" placeholder="Моя программа">'
+      + '<label class="form-label">Дни тренировок</label>'
+      + '<div class="card list">' + (rows || '<div class="empty" style="padding:18px 8px">Пока нет дней</div>') + '</div>'
+      + '<button class="btn-outline" style="width:100%;margin-top:10px" data-action="pc-day-add">' + ic('plus') + 'Добавить день</button>',
+    actions: '<button class="btn-ghost" data-action="modal-close">Отмена</button>'
+      + '<button class="btn" data-action="pc-save">Сохранить</button>'
+  };
+};
+
+UI.pcDaySheet = function (idx) {
+  const d = App.programDraft;
+  const day = d.days[idx];
+  const dowNames = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+  const chips = dowNames.map((n, k) => '<button class="pick' + (day.dow === k + 1 ? ' active' : '') + '" data-action="pc-day-dow" data-idx="' + idx + '" data-dow="' + (k + 1) + '">' + n + '</button>').join('');
+  const exRows = day.ex.map((e, i) => {
+    const ex = exById(e.id);
+    return '<div class="pc-ex-row">'
+      + '<div class="pc-ex-name">' + esc(ex ? ex.name : e.id) + '</div>'
+      + '<label class="pc-field"><span>Подх.</span><input type="text" inputmode="numeric" value="' + esc(String(e.sets)) + '" data-pc-input data-day="' + idx + '" data-i="' + i + '" data-field="sets"></label>'
+      + '<label class="pc-field"><span>Повт</span><input type="text" value="' + esc(String(e.reps)) + '" data-pc-input data-day="' + idx + '" data-i="' + i + '" data-field="reps"></label>'
+      + '<button class="mini-ghost" data-action="pc-ex-del" data-idx="' + idx + '" data-i="' + i + '" aria-label="Удалить">' + ic('x') + '</button>'
+      + '</div>';
+  }).join('');
+  return {
+    title: 'День программы',
+    body: '<div class="onb-sub">Название дня, день недели и упражнения.</div>'
+      + '<label class="form-label">Название дня</label>'
+      + '<input class="field-input" id="pcDayTitle" type="text" data-idx="' + idx + '" value="' + esc(day.title || '') + '" placeholder="Например: Верх 1">'
+      + '<label class="form-label">День недели</label>'
+      + '<div class="chips-wrap">' + chips + '</div>'
+      + '<label class="form-label">Фокус (необязательно)</label>'
+      + '<input class="field-input" id="pcDayFocus" type="text" data-idx="' + idx + '" value="' + esc(day.focus || '') + '" placeholder="Например: Грудь, плечи">'
+      + '<label class="form-label">Упражнения</label>'
+      + (exRows ? '<div class="pc-ex-list">' + exRows + '</div>' : '<div class="empty" style="padding:18px 8px">Пока нет упражнений</div>')
+      + '<button class="btn-outline" style="width:100%;margin-top:10px" data-action="pc-ex-add" data-idx="' + idx + '">' + ic('plus') + 'Добавить упражнение</button>',
+    actions: '<button class="btn" data-action="pc-day-done">Готово</button>'
+  };
+};
+
+UI.pcExercisePicker = function (idx) {
+  const day = App.programDraft.days[idx];
+  const used = day.ex.map(e => e.id);
+  const rows = allExercises().map(ex => {
+    const dis = used.indexOf(ex.id) >= 0;
+    return '<button class="ex" data-action="pc-ex-pick" data-idx="' + idx + '" data-ex="' + ex.id + '"' + (dis ? ' disabled' : '') + '>'
+      + '<span class="ex-icon">' + ic(ex.bodyweight ? 'activity' : 'dumbbell') + '</span>'
+      + '<span style="flex:1;min-width:0"><span class="ex-name">' + esc(ex.name) + (dis ? ' <span class="tag">добавлено</span>' : '') + '</span>'
+      + '<span class="ex-meta">' + esc(ex.muscle) + ' · ' + esc(ex.equipment || 'Свой вес') + '</span></span>'
+      + ic('chev-r', 'chev') + '</button>';
+  }).join('');
+  return {
+    title: 'Добавить упражнение',
+    body: '<div class="onb-sub">Выбери упражнение для этого дня.</div>'
+      + '<div class="card list" style="margin-top:10px">' + rows + '</div>',
+    actions: '<button class="btn" data-action="pc-day-edit" data-idx="' + idx + '">Назад</button>'
   };
 };
 

@@ -224,6 +224,12 @@
   .theme-card>span:last-child{font-size:8.5px;color:var(--muted);min-height:11px}
   .theme-sw{display:flex;gap:5px}
   .theme-sw i{width:17px;height:17px;border-radius:50%;border:1px solid var(--line)}
+  .pc-ex-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+  .pc-ex-row{display:flex;align-items:center;gap:7px;padding:8px 9px;border-radius:11px;background:var(--surface2)}
+  .pc-ex-name{flex:1;min-width:0;font-size:10.5px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pc-field{display:flex;flex-direction:column;gap:2px;align-items:center}
+  .pc-field span{font-size:7.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+  .pc-field input{width:46px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--text);text-align:center;font-size:10.5px;outline:none}
   .seg{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:8px}
   .seg button{height:35px;border-radius:9px;background:var(--surface);border:1px solid var(--line);color:var(--muted);font-size:10px;font-weight:650}
   .seg button.active{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}

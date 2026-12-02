@@ -120,6 +120,12 @@ function plannedDays() {
   return programDays(Store.get().program.format);
 }
 
+function programTitle() {
+  const s = Store.get();
+  if (s.program.custom && s.program.custom.name) return s.program.custom.name;
+  return (PROGRAM_TEMPLATES[s.program.format] || PROGRAM_TEMPLATES[4]).name;
+}
+
 function dayForDate(date) {
   const dow = date.getDay() === 0 ? 7 : date.getDay();
   return plannedDays().find(d => d.dow === dow) || null;

@@ -203,7 +203,8 @@ function completeOnboarding() {
   s.program = {
     format: d.days,
     startedAt: isoDate(startOfWeek(new Date())),
-    weeks: 12
+    weeks: 12,
+    custom: null
   };
   if (weight) {
     s.measurements = s.measurements.filter(m => m.date !== isoDate(new Date()) || m.weight);
@@ -694,32 +695,108 @@ function openThemePicker() {
   openModal(UI.themeSheet());
 }
 
+/* ---------- Своя программа ---------- */
+function newProgramDraft(fromCustom) {
+  const s = Store.get();
+  const c = s.program.custom;
+  App.programDraft = (fromCustom && c)
+    ? JSON.parse(JSON.stringify(c))
+    : { name: 'Моя программа', days: [{ key: 'my-1', title: 'День 1', dow: 1, focus: '', ex: [] }] };
+  if (!App.programDraft.days || !App.programDraft.days.length) {
+    App.programDraft.days = [{ key: 'my-1', title: 'День 1', dow: 1, focus: '', ex: [] }];
+  }
+}
+
+function openProgramEditor(fromCustom) {
+  newProgramDraft(fromCustom);
+  openModal(UI.programEditorSheet());
+}
+
+function saveProgramCustom() {
+  const d = App.programDraft;
+  if (!d) return;
+  d.name = (d.name || '').trim() || 'Моя программа';
+  d.days = (d.days || []).filter(x => x.ex && x.ex.length);
+  if (!d.days.length) {
+    toast('Добавь хотя бы один день с упражнениями');
+    return;
+  }
+  const usedDows = {};
+  for (let i = 0; i < d.days.length; i++) {
+    const x = d.days[i];
+    if (!x.title || !x.title.trim()) x.title = 'День ' + (i + 1);
+    if (usedDows[x.dow]) {
+      toast('У дней одинаковый день недели — поправь');
+      return;
+    }
+    usedDows[x.dow] = true;
+    if (!x.key) x.key = 'my-' + (i + 1) + '-' + Date.now();
+  }
+  const s = Store.get();
+  s.program.custom = JSON.parse(JSON.stringify(d));
+  Store.save(true);
+  closeModal();
+  navigate('program');
+  toast('Своя программа сохранена');
+}
+
+function deleteProgramCustom() {
+  const s = Store.get();
+  App.pendingConfirm = function () {
+    s.program.custom = null;
+    Store.save(true);
+    App.modal = null;
+    renderModal();
+    render();
+    toast('Своя программа удалена');
+  };
+  openModal(UI.confirmSheet({
+    title: 'Удалить свою программу?',
+    text: 'Вернётся готовый шаблон. Записанные тренировки останутся.',
+    label: 'Удалить',
+    danger: true
+  }));
+}
+
 function setFormat(f) {
   const s = Store.get();
   f = num(f);
-  if (!PROGRAM_TEMPLATES[f] || f === s.program.format) return;
-  if (s.active) {
-    App.pendingConfirm = function () {
-      s.program.format = f;
+  if (!PROGRAM_TEMPLATES[f]) return;
+  if (f === s.program.format && !s.program.custom) return;
+
+  const apply = function (cancelActive) {
+    s.program.format = f;
+    s.program.custom = null;
+    if (cancelActive) {
       s.active = null;
       App.openEx = null;
-      Store.save(true);
-      App.modal = null;
-      renderModal();
-      render();
-      toast('Формат изменён на ' + f + ' ' + plural(f, ['день', 'дня', 'дней']));
-    };
+    }
+    Store.save(true);
+    App.modal = null;
+    renderModal();
+    render();
+    toast('Формат: ' + f + ' ' + plural(f, ['день', 'дня', 'дней']));
+  };
+
+  if (s.active) {
+    App.pendingConfirm = function () { apply(true); };
     openModal(UI.confirmSheet({
       title: 'Сменить формат?',
-      text: 'Активная тренировка будет отменена, потому что дни программы изменятся. История сохранится.',
+      text: 'Активная тренировка будет отменена, потому что дни программы изменятся. История сохранится.' + (s.program.custom ? ' Своя программа будет заменена шаблоном.' : ''),
       label: 'Сменить формат'
     }));
     return;
   }
-  s.program.format = f;
-  Store.save(true);
-  render({ keepScroll: true });
-  toast('Формат: ' + f + ' ' + plural(f, ['день', 'дня', 'дней']));
+  if (s.program.custom) {
+    App.pendingConfirm = function () { apply(false); };
+    openModal(UI.confirmSheet({
+      title: 'Сменить формат?',
+      text: 'Своя программа будет заменена готовым шаблоном. История сохранится.',
+      label: 'Сменить формат'
+    }));
+    return;
+  }
+  apply(false);
 }
 
 /* ---------- бэкап ---------- */
@@ -1032,6 +1109,47 @@ function handleAction(action, el) {
     case 'theme-picker': openThemePicker(); break;
     case 'set-theme': setTheme(el.dataset.theme); closeModal(); break;
     case 'set-format': setFormat(el.dataset.format); break;
+    case 'program-custom-new': openProgramEditor(false); break;
+    case 'program-custom-edit': openProgramEditor(true); break;
+    case 'program-custom-del': deleteProgramCustom(); break;
+    case 'pc-day-add': {
+      const d = App.programDraft;
+      const used = d.days.map(x => x.dow);
+      let dow = 1;
+      while (used.indexOf(dow) >= 0 && dow < 7) dow++;
+      d.days.push({ key: '', title: 'День ' + (d.days.length + 1), dow: dow, focus: '', ex: [] });
+      openModal(UI.programEditorSheet());
+      break;
+    }
+    case 'pc-day-edit': openModal(UI.pcDaySheet(num(el.dataset.idx))); break;
+    case 'pc-day-del': App.programDraft.days.splice(num(el.dataset.idx), 1); openModal(UI.programEditorSheet()); break;
+    case 'pc-day-done': openModal(UI.programEditorSheet()); break;
+    case 'pc-day-dow': {
+      const idx = num(el.dataset.idx);
+      const dow = num(el.dataset.dow);
+      const days = App.programDraft.days;
+      if (days.some((x, i) => i !== idx && x.dow === dow)) {
+        toast('Этот день недели уже занят другим днём');
+        break;
+      }
+      days[idx].dow = dow;
+      openModal(UI.pcDaySheet(idx));
+      break;
+    }
+    case 'pc-ex-add': openModal(UI.pcExercisePicker(num(el.dataset.idx))); break;
+    case 'pc-ex-pick': {
+      const idx = num(el.dataset.idx);
+      App.programDraft.days[idx].ex.push({ id: el.dataset.ex, sets: 3, reps: '8–12' });
+      openModal(UI.pcDaySheet(idx));
+      break;
+    }
+    case 'pc-ex-del': {
+      const idx = num(el.dataset.idx);
+      App.programDraft.days[idx].ex.splice(num(el.dataset.i), 1);
+      openModal(UI.pcDaySheet(idx));
+      break;
+    }
+    case 'pc-save': saveProgramCustom(); break;
     case 'export': exportBackup(); break;
     case 'export-excel': exportExcel(); break;
     case 'import': importBackup(); break;
@@ -1088,6 +1206,22 @@ document.addEventListener('input', function (e) {
   }
   if (t.id === 'onbName' || t.id === 'onbWeight') {
     if (App.onb) App.onb.data[t.id === 'onbName' ? 'name' : 'weightKg'] = t.value;
+  }
+  if (t.id === 'pcName' && App.programDraft) {
+    App.programDraft.name = t.value;
+  }
+  if (t.id === 'pcDayTitle' && App.programDraft) {
+    const day = App.programDraft.days[num(t.dataset.idx)];
+    if (day) day.title = t.value;
+  }
+  if (t.id === 'pcDayFocus' && App.programDraft) {
+    const day = App.programDraft.days[num(t.dataset.idx)];
+    if (day) day.focus = t.value;
+  }
+  if (t.matches('[data-pc-input]') && App.programDraft) {
+    const day = App.programDraft.days[num(t.dataset.day)];
+    const e = day && day.ex[num(t.dataset.i)];
+    if (e) e[t.dataset.field] = t.value;
   }
 });
 
