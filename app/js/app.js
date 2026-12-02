@@ -58,7 +58,18 @@ function applyTheme() {
   document.documentElement.dataset.theme = theme;
   document.body.dataset.theme = theme;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', { a: '#0B0C0F', b: '#F4F4F7', c: '#0D1017' }[theme] || '#0B0C0F');
+  const bg = (typeof THEME_PREVIEW !== 'undefined' && THEME_PREVIEW[theme]) ? THEME_PREVIEW[theme][0] : '#0B0C0F';
+  if (meta) meta.setAttribute('content', bg);
+}
+
+function setTheme(key) {
+  const s = Store.get();
+  if (!THEME_NAMES[key]) return;
+  s.settings.theme = key;
+  Store.save(true);
+  applyTheme();
+  render({ keepScroll: true });
+  toast('Тема: ' + THEME_NAMES[key].toLowerCase());
 }
 
 function ensureScreen() {
@@ -675,13 +686,12 @@ async function disableReminders() {
 
 function cycleTheme() {
   const s = Store.get();
-  const order = ['a', 'b', 'c'];
-  const i = order.indexOf(s.settings.theme);
-  s.settings.theme = order[(i + 1) % order.length];
-  Store.save(true);
-  applyTheme();
-  render({ keepScroll: true });
-  toast('Тема: ' + ({ a: 'тёмная', b: 'светлая', c: 'градиентная' })[s.settings.theme]);
+  const i = THEME_ORDER.indexOf(s.settings.theme);
+  setTheme(THEME_ORDER[(i + 1) % THEME_ORDER.length]);
+}
+
+function openThemePicker() {
+  openModal(UI.themeSheet());
 }
 
 function setFormat(f) {
@@ -724,6 +734,50 @@ function exportBackup() {
   a.click();
   setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1200);
   toast('Файл резервной копии сохранён');
+}
+
+function exportExcel() {
+  const s = Store.get();
+  const sessions = s.sessions.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)) || (a.ts || 0) - (b.ts || 0));
+  if (!sessions.length) {
+    toast('Нет завершённых тренировок');
+    return;
+  }
+
+  const summary = [['Дата', 'Тренировка', 'Длительность, мин', 'Упражнений', 'Подходов', 'Объём, кг']];
+  const sets = [['Дата', 'Тренировка', 'Упражнение', 'Подход', 'Вес, кг', 'Повторы']];
+
+  sessions.forEach(sn => {
+    let exCount = 0;
+    let setCount = 0;
+    let vol = 0;
+    (sn.exercises || []).forEach(block => {
+      const ex = exById(block.id);
+      const name = ex ? ex.name : block.id;
+      exCount++;
+      (block.sets || []).forEach((x, i) => {
+        if (!x.done) return;
+        setCount++;
+        vol += setVolume(ex, x);
+        sets.push([sn.date, sn.dayTitle, name, i + 1, num(x.kg) || 0, num(x.reps) || 0]);
+      });
+    });
+    summary.push([sn.date, sn.dayTitle, Math.round((sn.durationSec || 0) / 60), exCount, setCount, Math.round(vol)]);
+  });
+
+  const bytes = buildXlsx([
+    { name: 'Тренировки', rows: summary },
+    { name: 'Подходы', rows: sets }
+  ]);
+  const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'sponki-body-trenirovki-' + isoDate(new Date()) + '.xlsx';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1200);
+  toast('Файл Excel сохранён');
 }
 
 function importBackup() {
@@ -975,8 +1029,11 @@ function handleAction(action, el) {
     case 'reminder-save': saveReminders(); break;
     case 'reminder-off': disableReminders(); break;
     case 'cycle-theme': cycleTheme(); break;
+    case 'theme-picker': openThemePicker(); break;
+    case 'set-theme': setTheme(el.dataset.theme); closeModal(); break;
     case 'set-format': setFormat(el.dataset.format); break;
     case 'export': exportBackup(); break;
+    case 'export-excel': exportExcel(); break;
     case 'import': importBackup(); break;
     case 'demo': fillDemo(); break;
     case 'reset': askReset(); break;

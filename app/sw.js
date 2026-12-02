@@ -7,6 +7,7 @@ const ASSETS = [
   './css/base.css',
   './css/components.css',
   './js/data.js',
+  './js/xlsx.js',
   './js/helpers.js',
   './js/store.js',
   './js/views.js',

@@ -100,8 +100,12 @@ function esc(v) {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-function youtubeSearch(name) {
-  return 'https://www.youtube.com/results?search_query=' + encodeURIComponent('техника ' + name);
+function rutubeEmbed(vidId) {
+  return 'https://rutube.ru/play/embed/' + vidId;
+}
+
+function rutubeSearch(name) {
+  return 'https://rutube.ru/search/?query=' + encodeURIComponent('техника ' + name);
 }
 
 function programWeek(date) {

@@ -352,7 +352,7 @@ UI.profile = function () {
   const exp = (EXPERIENCE.find(e => e.id === p.experience) || {}).label || 'Опыт не указан';
   const total = s.sessions.length;
   const hours = Math.round(s.sessions.reduce((sum, x) => sum + (x.durationSec || 0), 0) / 3600);
-  const themeLabel = { a: 'Тёмная', b: 'Светлая', c: 'Градиентная' }[s.settings.theme] || 'Тёмная';
+  const themeLabel = THEME_NAMES[s.settings.theme] || 'Тёмная';
   const install = !window.matchMedia('(display-mode: standalone)').matches && s.settings.installHint;
 
   return '<div class="page-head"><div><div class="eyebrow">Мои данные</div><h2 class="h2">Профиль</h2></div>'
@@ -367,7 +367,7 @@ UI.profile = function () {
     + '<div class="card list">'
     + '<button class="menu-row" data-action="measurements"><span class="menu-ic">' + ic('target') + '</span><span class="menu-label">Цели и замеры</span><span class="menu-val">' + (s.profile && s.profile.weightKg ? String(s.profile.weightKg).replace('.', ',') + ' кг' : '—') + '</span>' + ic('chev-r', 'chev') + '</button>'
     + '<button class="menu-row" data-go="program"><span class="menu-ic">' + ic('layers') + '</span><span class="menu-label">Моя программа</span><span class="menu-val">' + (PROGRAM_TEMPLATES[s.program.format] || {}).name + '</span>' + ic('chev-r', 'chev') + '</button>'
-    + '<button class="menu-row" data-action="cycle-theme"><span class="menu-ic">' + ic('settings') + '</span><span class="menu-label">Тема</span><span class="menu-val">' + themeLabel + '</span>' + ic('chev-r', 'chev') + '</button>'
+    + '<button class="menu-row" data-action="theme-picker"><span class="menu-ic">' + ic('settings') + '</span><span class="menu-label">Тема</span><span class="menu-val">' + esc(themeLabel) + '</span>' + ic('chev-r', 'chev') + '</button>'
     + '<button class="menu-row" data-action="rest-settings"><span class="menu-ic">' + ic('timer') + '</span><span class="menu-label">Отдых между подходами</span><span class="menu-val">' + fmtTime(s.settings.restSec) + '</span>' + ic('chev-r', 'chev') + '</button>'
     + '<button class="menu-row" data-action="reminders"><span class="menu-ic">' + ic('bell') + '</span><span class="menu-label">Напоминания</span><span class="menu-val">' + (s.settings.reminder && s.settings.reminder.enabled ? esc(s.settings.reminder.time) : 'выкл') + '</span>' + ic('chev-r', 'chev') + '</button>'
     + (isNativeApp() ? '' : '<button class="menu-row" data-action="install"><span class="menu-ic">' + ic('download') + '</span><span class="menu-label">Установить на телефон</span><span class="menu-val">' + (install ? 'как приложение' : 'установлено') + '</span>' + ic('chev-r', 'chev') + '</button>')
@@ -377,6 +377,7 @@ UI.profile = function () {
     + '<div class="card list">'
     + '<button class="menu-row" data-action="history"><span class="menu-ic">' + ic('calendar') + '</span><span class="menu-label">История тренировок</span><span class="menu-val">' + total + '</span>' + ic('chev-r', 'chev') + '</button>'
     + '<button class="menu-row" data-action="export"><span class="menu-ic">' + ic('download') + '</span><span class="menu-label">Экспорт резервной копии</span>' + ic('chev-r', 'chev') + '</button>'
+    + '<button class="menu-row" data-action="export-excel"><span class="menu-ic">' + ic('chart') + '</span><span class="menu-label">Выгрузка тренировок (Excel)</span><span class="menu-val">.xlsx</span>' + ic('chev-r', 'chev') + '</button>'
     + '<button class="menu-row" data-action="import"><span class="menu-ic">' + ic('layers') + '</span><span class="menu-label">Импорт из файла</span>' + ic('chev-r', 'chev') + '</button>'
     + '<button class="menu-row" data-action="demo"><span class="menu-ic">' + ic('activity') + '</span><span class="menu-label">Заполнить демо-данными</span>' + ic('chev-r', 'chev') + '</button>'
     + '<button class="menu-row" data-action="reset"><span class="menu-ic">' + ic('logout') + '</span><span class="menu-label" style="color:#FF7A6B">Удалить все данные</span>' + ic('chev-r', 'chev') + '</button>'
@@ -439,19 +440,26 @@ UI.exerciseSheet = function (ex) {
   const tags = (ex.tags || [ex.muscle]).map(t => '<span class="tag">' + esc(t) + '</span>').join('');
   const steps = (ex.steps || []).map((s, i) => '<div class="ex-step"><i>' + (i + 1) + '</i><span>' + esc(s) + '</span></div>').join('');
 
+  const online = typeof navigator === 'undefined' || navigator.onLine !== false;
+  const videoHtml = (ex.vidId && online)
+    ? '<div class="ex-video-frame"><iframe src="' + rutubeEmbed(ex.vidId) + '" title="' + esc(ex.name) + '" allow="autoplay; fullscreen; encrypted-media" allowfullscreen frameborder="0"></iframe></div>'
+      + '<a class="ex-video" href="' + rutubeSearch(ex.name) + '" target="_blank" rel="noopener">'
+      + '<span class="ex-play">▶</span><span>Другие видео техники на RuTube</span></a>'
+    : '<a class="ex-video" href="' + rutubeSearch(ex.name) + '" target="_blank" rel="noopener">'
+      + '<span class="ex-play">▶</span><span>' + (ex.vidId ? 'Видео техники на RuTube · нужен интернет' : 'Найти видео техники на RuTube') + '</span></a>';
+
   return {
     title: 'Техника',
     body: '<div class="eyebrow">' + esc(ex.muscle) + ' · ' + esc(ex.equipment || 'Свой вес') + '</div>'
       + '<div class="ex-hero-title">' + esc(ex.name) + '</div>'
       + '<div class="ex-hero-meta">' + (ex.bodyweight ? 'Свой вес' : 'С отягощением')
       + (best ? ' · лучший ' + fmtNum(best.kg) + ' кг × ' + best.reps : '') + '</div>'
-      + '<a class="ex-video" href="' + youtubeSearch(ex.name) + '" target="_blank" rel="noopener">'
-      + '<span class="ex-play">▶</span><span>Найти видео техники на YouTube · ' + esc(ex.video || '0:40') + '</span></a>'
+      + videoHtml
       + '<div class="ex-section"><h4>Как выполнять</h4><p class="ex-text">' + esc(ex.desc || '') + '</p>' + steps + '</div>'
       + (ex.mistakes ? '<div class="ex-section"><h4>Частые ошибки</h4><p class="ex-text">' + esc(ex.mistakes) + '</p></div>' : '')
       + '<div class="ex-section"><h4>Оборудование</h4><div class="ex-tags"><span class="tag">' + esc(ex.equipment || 'Свой вес') + '</span>' + tags + '</div></div>'
       + (last ? '<div class="form-note">В прошлый раз: ' + last.kg + ' кг × ' + last.reps + ' · ' + fmtDay(last.date) + '</div>' : '')
-      + '<div class="sheet-note">Описание техники работает офлайн. Видео открывается в браузере и требует интернет.</div>',
+      + '<div class="sheet-note">Описание техники работает офлайн. Видео — с RuTube, для просмотра нужен интернет.</div>',
     actions: '<button class="btn" data-action="modal-close">Понятно</button>'
   };
 };
@@ -606,6 +614,25 @@ UI.profileFormSheet = function () {
       + '<div class="sheet-note">Вес нужен для упражнений со своим весом и расчёта объёма.</div>',
     actions: '<button class="btn-ghost" data-action="modal-close">Отмена</button>'
       + '<button class="btn" data-action="save-profile">Сохранить</button>'
+  };
+};
+
+/* ---------- Тема ---------- */
+UI.themeSheet = function () {
+  const cur = Store.get().settings.theme;
+  const cards = THEME_ORDER.map(k => {
+    const p = THEME_PREVIEW[k] || ['#222', '#888'];
+    return '<button class="theme-card' + (k === cur ? ' active' : '') + '" data-action="set-theme" data-theme="' + k + '">'
+      + '<span class="theme-sw"><i style="background:' + p[0] + '"></i><i style="background:' + p[1] + '"></i></span>'
+      + '<b>' + THEME_NAMES[k] + '</b>'
+      + '<span>' + (THEME_POPULAR[k] ? THEME_POPULAR[k] : (k === cur ? 'выбрана' : '')) + '</span>'
+      + '</button>';
+  }).join('');
+  return {
+    title: 'Цветовая тема',
+    body: '<div class="onb-sub">Тема меняет цвета приложения. Всё остальное работает как обычно.</div>'
+      + '<div class="theme-grid">' + cards + '</div>',
+    actions: '<button class="btn" data-action="modal-close">Готово</button>'
   };
 };
 

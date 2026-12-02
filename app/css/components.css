@@ -217,6 +217,13 @@
   .chips-wrap{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
   .pick{height:29px;padding:0 11px;border-radius:99px;background:var(--surface);border:1px solid var(--line);color:var(--muted);font-size:9px;font-weight:600}
   .pick.active{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .theme-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}
+  .theme-card{display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:11px;border-radius:var(--r-sm);border:1.5px solid var(--line);background:var(--surface);color:var(--text);font:inherit;text-align:left;cursor:pointer}
+  .theme-card.active{border-color:var(--accent);background:var(--accent-soft)}
+  .theme-card b{font-size:11px}
+  .theme-card>span:last-child{font-size:8.5px;color:var(--muted);min-height:11px}
+  .theme-sw{display:flex;gap:5px}
+  .theme-sw i{width:17px;height:17px;border-radius:50%;border:1px solid var(--line)}
   .seg{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:8px}
   .seg button{height:35px;border-radius:9px;background:var(--surface);border:1px solid var(--line);color:var(--muted);font-size:10px;font-weight:650}
   .seg button.active{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
@@ -240,6 +247,8 @@
   .ex-hero-title{font-size:22px;font-weight:800;letter-spacing:-.035em;line-height:1.15;margin-top:4px}
   .ex-hero-meta{font-size:10px;color:var(--muted);margin-top:5px}
   .ex-video{position:relative;display:flex;align-items:center;justify-content:center;gap:9px;height:104px;margin-top:13px;border-radius:14px;overflow:hidden;background:var(--hero);color:var(--hero-ink);font-size:10.5px;font-weight:700;text-decoration:none}
+  .ex-video-frame{position:relative;width:100%;aspect-ratio:16/9;margin-top:13px;border-radius:14px;overflow:hidden;background:#000}
+  .ex-video-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   .ex-video::after{content:"";position:absolute;right:-30px;top:-46px;width:150px;height:150px;border-radius:50%;background:var(--hero-soft)}
   .ex-play{position:relative;z-index:1;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--hero-btn);color:var(--hero-btn-ink);font-size:12px}
   .ex-video span{position:relative;z-index:1}

@@ -1,6 +1,19 @@
 /* Данные: библиотека упражнений и шаблоны программ */
 const MUSCLES = ['Все', 'Грудь', 'Спина', 'Ноги', 'Плечи', 'Руки', 'Пресс'];
 
+const THEME_ORDER = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'];
+const THEME_NAMES = {
+  a: 'Тёмная', b: 'Светлая', c: 'Градиентная',
+  d: 'Пурпурная', e: 'Мятная', f: 'Песочная',
+  g: 'Оранжевая', h: 'Синяя', i: 'Зелёная'
+};
+const THEME_POPULAR = { g: 'популярная', h: 'популярная', i: 'популярная' };
+const THEME_PREVIEW = {
+  a: ['#0B0C0F', '#D7FF4D'], b: ['#F4F4F7', '#0A84FF'], c: ['#0D1017', '#FF6B2C'],
+  d: ['#12101A', '#B98CFF'], e: ['#EFF7F3', '#12B886'], f: ['#FAF5EC', '#B45309'],
+  g: ['#141210', '#FF7A1A'], h: ['#F2F5FB', '#2E7CF6'], i: ['#0C1310', '#1ED760']
+};
+
 const EXERCISES = [
   {
     id: 'bench-press', name: 'Жим штанги лёжа', muscle: 'Грудь', equipment: 'Штанга, скамья',
@@ -115,6 +128,25 @@ const EXERCISES = [
     tags: ['Пресс', 'Свой вес', 'Изоляция'], video: '0:30'
   }
 ];
+
+/* Видео техники на RuTube: rutube.ru/play/embed/<id> */
+const EXERCISE_VIDEOS = {
+  'bench-press': 'eaa78a57d31e5a6d2de17af63baaf9a3',
+  'incline-db': 'c34757b33ed0de6f8e5629fbd68830c4',
+  squat: '811dcd2a970823effaa758047baf11e3',
+  rdl: '97b8625c525d2f676b1535bdab1f88ee',
+  deadlift: '14591053717c3af64de4c8b21aac1575',
+  'lat-pulldown': 'd0c8c07140b1f3b6290ded3fc125d182',
+  pullup: 'cad761d7251ab4bc724a31e060e59f1c',
+  ohp: 'abe72a84edbc7adae2ec92e8becaedaa',
+  'lateral-raise': 'e67e2d377ffc879bd7de2fafb1a76f42',
+  curl: 'd3e77a9605ad7b7d66c1e3f6b92a7361',
+  triceps: 'c3b414b47e814f390ffda4cd02019b4d',
+  'leg-press': 'd1432f4210a29d0db937ef3850c84681',
+  plank: '006fb9a23e9166d147c8f8e41ce61e43',
+  crunch: '422f21e975a5dadc59fee784c5222768'
+};
+EXERCISES.forEach(e => { if (EXERCISE_VIDEOS[e.id]) e.vidId = EXERCISE_VIDEOS[e.id]; });
 
 /* Шаблоны: 3 / 4 / 6 дней. dow: 1 = понедельник */
 const PROGRAM_TEMPLATES = {
