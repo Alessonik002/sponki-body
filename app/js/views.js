@@ -7,10 +7,19 @@ UI.initials = function (name) {
 
 UI.ring = function (done, total) {
   const pct = total ? Math.min(1, done / total) : 0;
-  return '<div class="ring-wrap"><svg class="ring" viewBox="0 0 64 64">'
+  return '<div class="ring-col"><div class="ring-wrap"><svg class="ring" viewBox="0 0 64 64">'
     + '<circle class="ring-bg" cx="32" cy="32" r="26"/>'
     + '<circle class="ring-fg" cx="32" cy="32" r="26" pathLength="100" stroke-dasharray="100" style="stroke-dashoffset:' + (100 - pct * 100).toFixed(1) + '"/>'
-    + '</svg><div class="ring-label"><div class="ring-num">' + done + '<em>/' + total + '</em></div></div></div>';
+    + '</svg><div class="ring-label"><div class="ring-num">' + done + '<em>/' + total + '</em></div></div></div>'
+    + '<div class="ring-cap">неделя</div></div>';
+};
+
+UI.streakRing = function (count, pct) {
+  return '<div class="ring-col"><div class="ring-wrap"><svg class="ring" viewBox="0 0 64 64">'
+    + '<circle class="ring-bg" cx="32" cy="32" r="26"/>'
+    + '<circle class="ring-fg" cx="32" cy="32" r="26" pathLength="100" stroke-dasharray="100" style="stroke-dashoffset:' + (100 - (pct || 0) * 100).toFixed(1) + '"/>'
+    + '</svg><div class="ring-label"><div class="flame">🔥</div><div class="ring-num">' + count + '</div></div></div>'
+    + '<div class="ring-cap">серия</div></div>';
 };
 
 UI.empty = function (title, text, action) {
@@ -30,6 +39,7 @@ UI.home = function () {
   const s = Store.get();
   const name = s.profile ? s.profile.name : '';
   const week = weekInfo();
+  const streak = planStreak();
   const weekNo = programWeek();
   const fmt = s.program.format;
   const prs = prsThisMonth();
@@ -90,7 +100,7 @@ UI.home = function () {
     + '<div class="card"><div class="week-head"><div><div class="eyebrow">Текущая неделя</div>'
     + '<div class="week-title">' + esc(programTitle()) + ' <span class="tag">Неделя ' + weekNo + '</span></div>'
     + '<div class="week-note">Выполнено ' + week.done + ' из ' + week.planned + ' ' + plural(week.planned, ['тренировки', 'тренировок', 'тренировок']) + '</div></div>'
-    + UI.ring(week.done, week.planned) + '</div>'
+    + '<div class="rings">' + UI.ring(week.done, week.planned) + UI.streakRing(streak.count, streak.pct) + '</div></div>'
     + '<div class="days">' + days + '</div>'
     + '<div class="week-stats"><div><b>' + fmtNum(volume) + '</b><span>объём, кг</span></div>'
     + '<div><b>' + (time ? fmtDuration(time) : '0 мин') + '</b><span>время</span></div>'

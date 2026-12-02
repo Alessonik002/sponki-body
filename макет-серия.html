@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Кольцо серии — Sponki.inc BODY</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #07080A; color: #F4F6F8;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+    padding: 28px 16px 60px; -webkit-font-smoothing: antialiased;
+  }
+  .page-title { text-align: center; margin-bottom: 6px; font-size: 20px; font-weight: 800; }
+  .page-sub { text-align: center; color: #8C93A3; font-size: 12px; margin-bottom: 28px; }
+  .variant-label { max-width: 393px; margin: 0 auto 10px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #D7FF4D; }
+  .variant-desc { max-width: 393px; margin: 0 auto 10px; font-size: 11px; color: #8C93A3; line-height: 1.5; }
+  .phone {
+    width: 393px; margin: 0 auto 40px; padding: 16px;
+    background: #0B0C0F; border: 1px solid rgba(255,255,255,.08); border-radius: 26px;
+  }
+  .phone.light { background: #F4F4F7; color: #0C0D11; border-color: rgba(15,15,22,.08); }
+  .phone.light .card { background: #FFFFFF; border-color: rgba(15,15,22,.07); }
+  .phone.light .eyebrow, .phone.light .week-note, .phone.light .ring-label { color: #74747F; }
+  .phone.light .ring-bg { stroke: rgba(15,15,22,.08); }
+  .phone.light .ring-num { color: #0C0D11; }
+
+  .eyebrow { font-size: 8.5px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; color: #8C93A3; }
+  .card { background: #15171C; border: 1px solid rgba(255,255,255,.08); border-radius: 16px; padding: 14px; }
+  .week-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .week-title { font-size: 16px; font-weight: 800; margin-top: 4px; }
+  .week-note { font-size: 10px; color: #8C93A3; margin-top: 4px; }
+  .tag { font-size: 9.5px; font-weight: 700; background: #1D2027; padding: 3px 8px; border-radius: 8px; }
+
+  /* —— кольца: всё масштабируется от эталонного размера 110px —— */
+  .ring-wrap { --ring: 62px; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .zoom .ring-wrap { --ring: 110px; }
+  .ring { width: var(--ring); height: var(--ring); transform: rotate(-90deg); display: block; }
+  .ring-bg { fill: none; stroke: rgba(255,255,255,.08); stroke-width: 6; }
+  .ring-fg { fill: none; stroke: #D7FF4D; stroke-width: 6; stroke-linecap: round; }
+  .ring-center {
+    position: relative; width: var(--ring); height: var(--ring); margin-top: calc(var(--ring) * -1);
+  }
+  .ring-num {
+    position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%, -50%) translateY(calc(var(--ring) * -0.058));
+    font-size: calc(var(--ring) * 0.33); font-weight: 850; letter-spacing: -.01em;
+    z-index: 2; line-height: 1; white-space: nowrap;
+  }
+  .zoom .ring-num {
+    transform: translate(-50%, -50%) translateY(calc(var(--ring) * -0.032));
+  }
+  .ring-num em {
+    font-style: normal; font-weight: 700; line-height: 1;
+    font-size: calc(var(--ring) * 0.135); color: #8C93A3;
+  }
+  .ring-label { font-size: calc(var(--ring) * 0.123); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #8C93A3; }
+
+  /* —— приглушённый анимированный огонь —— */
+  .flame {
+    position: absolute;
+    top: calc(var(--ring) * -0.058); bottom: calc(var(--ring) * 0.058); left: 0; right: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: calc(var(--ring) * 0.55); z-index: 1; user-select: none; line-height: 1;
+    opacity: .55; filter: saturate(.7) brightness(.92);
+    animation: flicker 1.8s ease-in-out infinite;
+  }
+  .zoom .flame { top: 0; bottom: 0; }
+  @keyframes flicker {
+    0%   { transform: scale(1) rotate(-2deg); filter: saturate(.7) brightness(.9) drop-shadow(0 0 5px rgba(255,150,20,.35)); }
+    25%  { transform: scale(1.06) rotate(1.5deg); filter: saturate(.7) brightness(.95) drop-shadow(0 0 8px rgba(255,170,30,.5)); }
+    50%  { transform: scale(.97) rotate(-1.5deg); filter: saturate(.7) brightness(.88) drop-shadow(0 0 4px rgba(255,120,10,.3)); }
+    75%  { transform: scale(1.08) rotate(2deg); filter: saturate(.7) brightness(.95) drop-shadow(0 0 9px rgba(255,150,20,.55)); }
+    100% { transform: scale(1) rotate(-2deg); filter: saturate(.7) brightness(.9) drop-shadow(0 0 5px rgba(255,150,20,.35)); }
+  }
+
+  .zoom { display: flex; gap: 26px; justify-content: center; align-items: flex-start; padding: 18px 0 4px; }
+</style>
+</head>
+<body>
+  <div class="page-title">Кольцо серии — макет</div>
+  <div class="page-sub">Все кольца — точные копии утверждённого крупного формата, только разного размера</div>
+
+  <div class="variant-label">На главной — в карточке «Текущая неделя»</div>
+  <div class="phone">
+    <div class="card">
+      <div class="week-head">
+        <div>
+          <div class="eyebrow">Текущая неделя</div>
+          <div class="week-title">Всё тело <span class="tag">Неделя 6</span></div>
+          <div class="week-note">Выполнено 3 из 3 тренировок</div>
+        </div>
+        <div class="rings" style="display:flex;gap:12px">
+          <div class="ring-wrap">
+            <svg class="ring" viewBox="0 0 64 64">
+              <circle class="ring-bg" cx="32" cy="32" r="26"/>
+              <circle class="ring-fg" cx="32" cy="32" r="26" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/>
+            </svg>
+            <div class="ring-center"><div class="ring-num">3<em>/3</em></div></div>
+            <div class="ring-label">неделя</div>
+          </div>
+          <div class="ring-wrap">
+            <svg class="ring" viewBox="0 0 64 64">
+              <circle class="ring-bg" cx="32" cy="32" r="26"/>
+              <circle class="ring-fg" cx="32" cy="32" r="26" pathLength="100" stroke-dasharray="100" stroke-dashoffset="22"/>
+            </svg>
+            <div class="ring-center">
+              <div class="flame">🔥</div>
+              <div class="ring-num">18</div>
+            </div>
+            <div class="ring-label">серия</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="variant-label">Крупный формат (эталон)</div>
+  <div class="phone">
+    <div class="zoom">
+      <div class="ring-wrap">
+        <svg class="ring" viewBox="0 0 64 64">
+          <circle class="ring-bg" cx="32" cy="32" r="26"/>
+          <circle class="ring-fg" cx="32" cy="32" r="26" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/>
+        </svg>
+        <div class="ring-center"><div class="ring-num">3<em>/3</em></div></div>
+        <div class="ring-label">неделя</div>
+      </div>
+      <div class="ring-wrap">
+        <svg class="ring" viewBox="0 0 64 64">
+          <circle class="ring-bg" cx="32" cy="32" r="26"/>
+          <circle class="ring-fg" cx="32" cy="32" r="26" pathLength="100" stroke-dasharray="100" stroke-dashoffset="22"/>
+        </svg>
+        <div class="ring-center">
+          <div class="flame">🔥</div>
+          <div class="ring-num">18</div>
+        </div>
+        <div class="ring-label">серия</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="variant-label">Светлая тема</div>
+  <div class="phone light">
+    <div class="card">
+      <div class="week-head">
+        <div>
+          <div class="eyebrow">Текущая неделя</div>
+          <div class="week-title">Всё тело <span class="tag">Неделя 6</span></div>
+          <div class="week-note">Выполнено 3 из 3 тренировок</div>
+        </div>
+        <div class="rings" style="display:flex;gap:12px">
+          <div class="ring-wrap">
+            <svg class="ring" viewBox="0 0 64 64">
+              <circle class="ring-bg" cx="32" cy="32" r="26"/>
+              <circle class="ring-fg" cx="32" cy="32" r="26" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/>
+            </svg>
+            <div class="ring-center"><div class="ring-num">3<em>/3</em></div></div>
+            <div class="ring-label">неделя</div>
+          </div>
+          <div class="ring-wrap">
+            <svg class="ring" viewBox="0 0 64 64">
+              <circle class="ring-bg" cx="32" cy="32" r="26"/>
+              <circle class="ring-fg" cx="32" cy="32" r="26" pathLength="100" stroke-dasharray="100" stroke-dashoffset="22"/>
+            </svg>
+            <div class="ring-center">
+              <div class="flame">🔥</div>
+              <div class="ring-num">18</div>
+            </div>
+            <div class="ring-label">серия</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -131,6 +131,47 @@ function programTitle() {
   return (PROGRAM_TEMPLATES[s.program.format] || PROGRAM_TEMPLATES[4]).name;
 }
 
+/* Серия: тренировки по плану подряд. Сегодняшняя незакрытая — не рвёт серию. */
+function planStreak() {
+  const s = Store.get();
+  const p = s.program;
+  const days = programDays(p.format);
+  if (!p.startedAt || !days.length) return { count: 0, best: 0, pct: 0 };
+
+  const todayIso = isoDate(new Date());
+  const start = startOfWeek(parseISO(p.startedAt));
+  const weekStarts = [];
+  for (let w = start; w <= startOfWeek(new Date()); w = addDays(w, 7)) weekStarts.push(w);
+
+  const due = [];
+  weekStarts.forEach(w => {
+    days.forEach(d => {
+      const date = addDays(w, d.dow - 1);
+      const iso = isoDate(date);
+      if (iso > todayIso) return;
+      due.push({ done: s.sessions.some(x => x.date === iso), today: iso === todayIso });
+    });
+  });
+
+  let count = 0;
+  let touched = false;
+  for (let i = due.length - 1; i >= 0; i--) {
+    if (due[i].done) { count++; touched = true; continue; }
+    if (!touched && due[i].today) continue;
+    break;
+  }
+
+  let best = 0;
+  let run = 0;
+  due.forEach(x => {
+    run = x.done ? run + 1 : 0;
+    if (run > best) best = run;
+  });
+
+  const pct = best ? Math.min(1, count / best) : (count ? 1 : 0);
+  return { count: count, best: best, pct: pct };
+}
+
 function progressStep() {
   const s = Store.get();
   const custom = s.program && s.program.custom;
