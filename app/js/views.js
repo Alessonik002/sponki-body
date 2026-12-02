@@ -260,23 +260,38 @@ UI.program = function () {
     : '<button class="btn" style="width:100%;margin-top:10px" data-action="program-custom-new">' + ic('plus') + 'Создать свою программу</button>'
       + '<button class="btn-outline" style="width:100%;margin-top:8px" data-action="pc-template-copy">Взять шаблон за основу</button>';
 
+  const savedList = s.program.saved || [];
+  const savedRows = savedList.map(p => '<div class="saved-item">'
+    + '<div style="flex:1;min-width:0"><b>' + esc(p.name) + '</b><span>' + (p.days || []).length + ' ' + plural((p.days || []).length, ['день', 'дня', 'дней']) + ' · шаг ' + fmtKg(num(p.progressStep) > 0 ? num(p.progressStep) : 2.5) + ' кг</span></div>'
+    + '<div class="saved-actions">'
+    + '<button class="mini-btn" data-action="load-program" data-id="' + p.id + '">Включить</button>'
+    + '<button class="mini-ghost" data-action="edit-saved" data-id="' + p.id + '">Изменить</button>'
+    + '<button class="mini-ghost" data-action="export-saved" data-id="' + p.id + '">Файл</button>'
+    + '<button class="mini-ghost" data-action="del-saved" data-id="' + p.id + '" aria-label="Удалить">' + ic('x') + '</button>'
+    + '</div></div>').join('');
+
+  const savedBlock = '<div class="section-head"><h3 class="h3">Мои программы</h3><span class="muted small">' + savedList.length + ' ' + plural(savedList.length, ['шаблон', 'шаблона', 'шаблонов']) + '</span></div>'
+    + '<div class="card list">' + (savedRows || '<div class="empty" style="padding:16px 8px">Сохранённые программы появятся здесь</div>') + '</div>'
+    + '<div style="display:flex;gap:8px;margin-top:8px">'
+    + '<button class="btn-outline" style="flex:1" data-action="import-program">' + ic('download') + 'Импорт</button>'
+    + '<button class="btn-outline" style="flex:1" data-action="export-program">' + ic('download') + 'Файл текущей</button></div>';
+
   return '<div class="page-head"><button class="icon-btn" data-go="profile" aria-label="Назад">' + ic('chev-l') + '</button><div style="flex:1"><div class="eyebrow">План</div><h2 class="h2">Программа</h2></div>'
     + '<span class="tag tag-accent">' + (custom ? 'Своя' : 'Активна') + '</span></div>'
     + '<div class="card prog-hero"><div class="prog-title">' + esc(progName) + '</div>'
     + '<div class="prog-sub">' + esc(progNote) + '</div>'
     + '<div class="prog-meta" style="margin-top:10px"><span>' + s.program.weeks + ' недель · ' + totalWorkouts + ' ' + plural(totalWorkouts, ['тренировка', 'тренировки', 'тренировок']) + '</span><span>Неделя ' + weekNo + ' из ' + s.program.weeks + '</span></div>'
     + '<div class="progress"><i style="width:' + pct + '%"></i></div>'
-    + '<div class="prog-meta"><span>' + doneTotal + ' выполнено</span><span>' + pct + '% пройдено</span></div></div>'
+    + '<div class="prog-meta"><span>' + doneTotal + ' выполнено</span><span>' + pct + '% пройдено</span></div>'
+    + '<div class="prog-step"><span>Шаг прогрессии, кг</span><input class="field-input" id="progStep" type="text" inputmode="decimal" value="' + esc(fmtKg(progressStep())) + '" style="width:70px;text-align:center" aria-label="Шаг прогрессии, кг"></div></div>'
 
     + customBlock
+
+    + savedBlock
 
     + '<div class="section-head"><h3 class="h3">Формат тренировок</h3><span class="muted small">готовые шаблоны</span></div>'
     + '<div class="format-grid">' + formats + '</div>'
     + '<div class="format-note">' + tpl.note + ' История сохраняется при смене формата. Смена формата заменит свою программу.</div>'
-    + '<div class="card" style="margin-top:8px;display:flex;align-items:center;gap:10px">'
-    + '<div style="flex:1;min-width:0"><b style="font-size:11px">Шаг прогрессии</b><div class="muted small">на сколько кг повышать вес каждый следующий раз</div></div>'
-    + '<input class="field-input" id="progStep" type="text" inputmode="decimal" value="' + esc(fmtKg(progressStep())) + '" style="width:74px;flex:0 0 auto;text-align:center" aria-label="Шаг прогрессии, кг">'
-    + '</div>'
 
     + '<div class="section-head"><h3 class="h3">Дни недели</h3><span class="muted small">' + week.done + ' из ' + week.planned + '</span></div>'
     + '<div class="card list">' + days + '</div>'
@@ -695,6 +710,9 @@ UI.programEditorSheet = function () {
     body: '<div class="onb-sub">Собери программу сам: дни недели и упражнения с подходами.</div>'
       + '<label class="form-label">Название программы</label>'
       + '<input class="field-input" id="pcName" type="text" value="' + esc(d.name || '') + '" placeholder="Моя программа">'
+      + '<label class="form-label">Шаг прогрессии, кг</label>'
+      + '<input class="field-input" id="pcStep" type="text" inputmode="decimal" value="' + esc(fmtKg(num(d.progressStep) > 0 ? num(d.progressStep) : 2.5)) + '" placeholder="2,5">'
+      + '<div class="form-note" style="margin-top:4px">На сколько кг повышать вес каждый следующий раз этого дня.</div>'
       + '<label class="form-label">Дни тренировок</label>'
       + '<div class="card list">' + (rows || '<div class="empty" style="padding:18px 8px">Пока нет дней</div>') + '</div>'
       + '<button class="btn-outline" style="width:100%;margin-top:10px" data-action="pc-day-add">' + ic('plus') + 'Добавить день</button>',

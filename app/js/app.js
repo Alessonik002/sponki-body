@@ -811,9 +811,13 @@ function openThemePicker() {
 function newProgramDraft(fromCustom) {
   const s = Store.get();
   const c = s.program.custom;
-  App.programDraft = (fromCustom && c)
-    ? JSON.parse(JSON.stringify(c))
-    : { name: 'Моя программа', days: [{ key: 'my-1', title: 'День 1', dow: 1, focus: '', ex: [] }] };
+  if (fromCustom && c) {
+    App.programDraft = JSON.parse(JSON.stringify(c));
+    if (!App.programDraft.saveId) App.programDraft.saveId = c.saveId || null;
+    App.programDraft.progressStep = num(c.progressStep) > 0 ? num(c.progressStep) : 2.5;
+  } else {
+    App.programDraft = { name: 'Моя программа', progressStep: 2.5, saveId: null, days: [{ key: 'my-1', title: 'День 1', dow: 1, focus: '', ex: [] }] };
+  }
   if (!App.programDraft.days || !App.programDraft.days.length) {
     App.programDraft.days = [{ key: 'my-1', title: 'День 1', dow: 1, focus: '', ex: [] }];
   }
@@ -844,12 +848,31 @@ function saveProgramCustom() {
     usedDows[x.dow] = true;
     if (!x.key) x.key = 'my-' + (i + 1) + '-' + Date.now();
   }
+  const step = num(d.progressStep);
+  d.progressStep = step > 0 ? step : 2.5;
+
   const s = Store.get();
-  s.program.custom = JSON.parse(JSON.stringify(d));
+  const entry = {
+    id: d.saveId || ('p-' + Date.now()),
+    name: d.name,
+    days: JSON.parse(JSON.stringify(d.days)),
+    progressStep: d.progressStep,
+    ts: Date.now()
+  };
+  const list = s.program.saved || (s.program.saved = []);
+  const idx = list.findIndex(x => x.id === entry.id);
+  if (idx >= 0) list[idx] = entry; else list.push(entry);
+
+  s.program.custom = {
+    name: entry.name,
+    days: JSON.parse(JSON.stringify(entry.days)),
+    progressStep: entry.progressStep,
+    saveId: entry.id
+  };
   Store.save(true);
   closeModal();
   navigate('program');
-  toast('Своя программа сохранена');
+  toast(idx >= 0 ? 'Программа обновлена' : 'Программа сохранена в «Мои программы»');
 }
 
 function deleteProgramCustom() {
@@ -884,6 +907,8 @@ function copyTemplateToCustom() {
   const tpl = PROGRAM_TEMPLATES[s.program.format] || PROGRAM_TEMPLATES[4];
   App.programDraft = {
     name: tpl.name + ' (моя)',
+    progressStep: 2.5,
+    saveId: null,
     days: JSON.parse(JSON.stringify(tpl.days)).map((d, i) => ({
       key: 'my-' + (i + 1) + '-' + Date.now(),
       title: d.title,
@@ -893,6 +918,170 @@ function copyTemplateToCustom() {
     }))
   };
   openModal(UI.programEditorSheet());
+}
+
+/* ---------- Мои программы: шаблоны и обмен ---------- */
+function loadProgram(id) {
+  const s = Store.get();
+  const p = (s.program.saved || []).find(x => x.id === id);
+  if (!p) return;
+  s.program.custom = {
+    name: p.name,
+    days: JSON.parse(JSON.stringify(p.days)),
+    progressStep: p.progressStep || 2.5,
+    saveId: p.id
+  };
+  Store.save(true);
+  closeModal();
+  navigate('program');
+  toast('Программа «' + p.name + '» включена');
+}
+
+function editSavedProgram(id) {
+  const s = Store.get();
+  const p = (s.program.saved || []).find(x => x.id === id);
+  if (!p) return;
+  App.programDraft = JSON.parse(JSON.stringify(p));
+  App.programDraft.saveId = p.id;
+  App.programDraft.progressStep = num(p.progressStep) > 0 ? num(p.progressStep) : 2.5;
+  openModal(UI.programEditorSheet());
+}
+
+function deleteSavedProgram(id) {
+  const s = Store.get();
+  const p = (s.program.saved || []).find(x => x.id === id);
+  if (!p) return;
+  App.pendingConfirm = function () {
+    s.program.saved = (s.program.saved || []).filter(x => x.id !== id);
+    Store.save(true);
+    App.modal = null;
+    renderModal();
+    render({ keepScroll: true });
+    toast('Программа удалена из списка');
+  };
+  openModal(UI.confirmSheet({
+    title: 'Удалить программу?',
+    text: '«' + p.name + '» исчезнет из «Мои программы». Текущая активная программа и тренировки не пострадают.',
+    label: 'Удалить',
+    danger: true
+  }));
+}
+
+function programCustomExercises(days) {
+  const out = [];
+  const seen = {};
+  (days || []).forEach(d => (d.ex || []).forEach(e => {
+    const ex = exById(e.id);
+    if (ex && ex.custom && !seen[e.id]) {
+      seen[e.id] = true;
+      out.push(JSON.parse(JSON.stringify(ex)));
+    }
+  }));
+  return out;
+}
+
+function exportProgram(id) {
+  const s = Store.get();
+  const prog = id
+    ? (s.program.saved || []).find(x => x.id === id)
+    : s.program.custom;
+  if (!prog || !prog.days || !prog.days.length) {
+    toast('Нет программы для выгрузки');
+    return;
+  }
+  const payload = {
+    app: 'Sponki.inc — BODY',
+    type: 'program',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    program: {
+      name: prog.name,
+      days: JSON.parse(JSON.stringify(prog.days)),
+      progressStep: prog.progressStep || progressStep()
+    },
+    customExercises: programCustomExercises(prog.days)
+  };
+  const slug = String(prog.name || 'programma').toLowerCase().replace(/[^a-zа-я0-9]+/gi, '-').replace(/^-+|-+$/g, '') || 'programma';
+  const name = 'sponki-programma-' + slug + '.json';
+  const text = JSON.stringify(payload, null, 2);
+
+  try {
+    const file = new File([text], name, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file], title: 'Программа: ' + prog.name }).catch(() => {});
+      toast('Файл программы готов к отправке');
+      return;
+    }
+  } catch (e) { /* падаем в скачивание */ }
+
+  const blob = new Blob([text], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1200);
+  toast('Файл программы сохранён');
+}
+
+function importProgram() {
+  const input = document.getElementById('importProgram');
+  if (!input) { toast('Импорт недоступен в этом браузере'); return; }
+  input.value = '';
+  input.click();
+}
+
+async function handleImportProgram(file) {
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+    const p = parsed && parsed.program ? parsed.program : null;
+    if (!p || !Array.isArray(p.days) || !p.days.length) {
+      toast('Файл не похож на программу');
+      return;
+    }
+    const s = Store.get();
+
+    const idMap = {};
+    (parsed.customExercises || []).forEach(e => {
+      if (!e || !e.id || !e.name) return;
+      const exists = s.customExercises.some(x => x.id === e.id);
+      const id = exists ? ('custom-' + Date.now() + '-' + Math.floor(Math.random() * 1000)) : e.id;
+      if (exists) idMap[e.id] = id;
+      s.customExercises.push(Object.assign({}, e, { id: id, custom: true }));
+    });
+
+    const days = JSON.parse(JSON.stringify(p.days)).map(d => {
+      d.ex = (d.ex || [])
+        .map(e => ({ id: idMap[e.id] || e.id, sets: e.sets, reps: e.reps }))
+        .filter(e => exById(e.id));
+      return d;
+    }).filter(d => d.ex && d.ex.length);
+
+    if (!days.length) {
+      toast('В программе нет упражнений из базы');
+      return;
+    }
+
+    const entry = {
+      id: 'p-' + Date.now(),
+      name: String(p.name || 'Импорт программы'),
+      days: days,
+      progressStep: num(p.progressStep) > 0 ? num(p.progressStep) : 2.5,
+      ts: Date.now()
+    };
+    const list = s.program.saved || (s.program.saved = []);
+    if (list.some(x => x.name === entry.name)) entry.name += ' (импорт)';
+    list.push(entry);
+    Store.save(true);
+    closeModal();
+    navigate('program');
+    toast('Программа «' + entry.name + '» добавлена');
+  } catch (e) {
+    toast('Не удалось прочитать файл');
+  }
 }
 
 function setFormat(f) {
@@ -1050,6 +1239,14 @@ if (importFileEl) {
   importFileEl.addEventListener('change', function () {
     const file = importFileEl.files && importFileEl.files[0];
     handleImportFile(file);
+  });
+}
+
+const importProgramEl = document.getElementById('importProgram');
+if (importProgramEl) {
+  importProgramEl.addEventListener('change', function () {
+    const file = importProgramEl.files && importProgramEl.files[0];
+    handleImportProgram(file);
   });
 }
 
@@ -1340,6 +1537,12 @@ function handleAction(action, el) {
     case 'program-custom-del': deleteProgramCustom(); break;
     case 'pc-custom-copy': copyProgramCustom(); break;
     case 'pc-template-copy': copyTemplateToCustom(); break;
+    case 'load-program': loadProgram(el.dataset.id); break;
+    case 'edit-saved': editSavedProgram(el.dataset.id); break;
+    case 'del-saved': deleteSavedProgram(el.dataset.id); break;
+    case 'export-saved': exportProgram(el.dataset.id); break;
+    case 'export-program': exportProgram(null); break;
+    case 'import-program': importProgram(); break;
     case 'pc-day-add': {
       const d = App.programDraft;
       const used = d.days.map(x => x.dow);
@@ -1438,6 +1641,9 @@ document.addEventListener('input', function (e) {
   if (t.id === 'pcName' && App.programDraft) {
     App.programDraft.name = t.value;
   }
+  if (t.id === 'pcStep' && App.programDraft) {
+    App.programDraft.progressStep = t.value;
+  }
   if (t.id === 'pcDayTitle' && App.programDraft) {
     const day = App.programDraft.days[num(t.dataset.idx)];
     if (day) day.title = t.value;
@@ -1473,9 +1679,11 @@ document.addEventListener('change', function (e) {
   if (e.target.id === 'progStep') {
     const s = Store.get();
     const v = num(e.target.value);
-    s.program.progressStep = v > 0 ? v : 2.5;
+    const step = v > 0 ? v : 2.5;
+    if (s.program.custom) s.program.custom.progressStep = step;
+    else s.program.progressStep = step;
     Store.save(true);
-    toast('Шаг прогрессии: ' + fmtKg(s.program.progressStep) + ' кг');
+    toast('Шаг прогрессии: ' + fmtKg(step) + ' кг');
   }
 });
 

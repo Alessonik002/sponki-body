@@ -133,8 +133,11 @@ function programTitle() {
 
 function progressStep() {
   const s = Store.get();
-  const v = num(s.program && s.program.progressStep);
-  return v > 0 ? v : 2.5;
+  const custom = s.program && s.program.custom;
+  const v = num(custom && custom.progressStep);
+  const g = num(s.program && s.program.progressStep);
+  const step = v > 0 ? v : (g > 0 ? g : 2.5);
+  return step;
 }
 
 /* Прогрессия: вес следующего выполнения того же дня = прошлый рабочий вес + шаг */
