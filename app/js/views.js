@@ -246,9 +246,11 @@ UI.program = function () {
 
   const customBlock = custom
     ? '<div class="format-note" style="margin-top:10px;display:flex;gap:8px">'
-      + '<button class="btn-outline" style="flex:1" data-action="program-custom-edit">Редактировать</button>'
-      + '<button class="btn-outline" style="flex:1;color:#FF7A6B" data-action="program-custom-del">Удалить свою</button></div>'
-    : '<button class="btn" style="width:100%;margin-top:10px" data-action="program-custom-new">' + ic('plus') + 'Создать свою программу</button>';
+      + '<button class="btn-outline" style="flex:1" data-action="program-custom-edit">Изменить</button>'
+      + '<button class="btn-outline" style="flex:1" data-action="pc-custom-copy">Копировать</button>'
+      + '<button class="btn-outline" style="flex:1;color:#FF7A6B" data-action="program-custom-del">Удалить</button></div>'
+    : '<button class="btn" style="width:100%;margin-top:10px" data-action="program-custom-new">' + ic('plus') + 'Создать свою программу</button>'
+      + '<button class="btn-outline" style="width:100%;margin-top:8px" data-action="pc-template-copy">Взять шаблон за основу</button>';
 
   return '<div class="page-head"><button class="icon-btn" data-go="profile" aria-label="Назад">' + ic('chev-l') + '</button><div style="flex:1"><div class="eyebrow">План</div><h2 class="h2">Программа</h2></div>'
     + '<span class="tag tag-accent">' + (custom ? 'Своя' : 'Активна') + '</span></div>'
@@ -475,7 +477,12 @@ UI.exerciseSheet = function (ex) {
       + '<div class="ex-section"><h4>Оборудование</h4><div class="ex-tags"><span class="tag">' + esc(ex.equipment || 'Свой вес') + '</span>' + tags + '</div></div>'
       + (last ? '<div class="form-note">В прошлый раз: ' + last.kg + ' кг × ' + last.reps + ' · ' + fmtDay(last.date) + '</div>' : '')
       + '<div class="sheet-note">Описание техники работает офлайн. Видео — с RuTube, для просмотра нужен интернет.</div>',
-    actions: '<button class="btn" data-action="modal-close">Понятно</button>'
+    actions: ex.custom
+      ? '<button class="btn-ghost" data-action="edit-custom" data-ex="' + ex.id + '">Изменить</button>'
+        + '<button class="btn-ghost" data-action="copy-custom" data-ex="' + ex.id + '">Копировать</button>'
+        + '<button class="btn" data-action="delete-custom" data-ex="' + ex.id + '" style="background:#FF7A6B;color:#15171C">Удалить</button>'
+      : '<button class="btn-ghost" data-action="copy-custom" data-ex="' + ex.id + '">Копировать</button>'
+        + '<button class="btn" data-action="modal-close">Понятно</button>'
   };
 };
 
@@ -549,8 +556,35 @@ UI.sessionSheet = function (s) {
       + '<div><b>' + (s.durationSec ? fmtDuration(s.durationSec) : '—') + '</b><span>время</span></div></div>'
       + (prs ? '<div class="ex-tags" style="margin-top:11px">' + prs + '</div>' : '')
       + exercises,
-    actions: '<button class="btn-ghost danger-note" data-action="delete-session" data-id="' + s.id + '">Удалить</button>'
+    actions: '<button class="btn-ghost" data-action="edit-session" data-id="' + s.id + '">Изменить</button>'
+      + '<button class="btn-ghost" data-action="copy-session" data-id="' + s.id + '">Копировать</button>'
+      + '<button class="btn-ghost danger-note" data-action="delete-session" data-id="' + s.id + '">Удалить</button>'
       + '<button class="btn" data-action="modal-close">Закрыть</button>'
+  };
+};
+
+UI.sessionEditSheet = function (d) {
+  const blocks = d.exercises.map((b, bi) => {
+    const ex = exById(b.id);
+    const rows = b.sets.map((x, i) => '<div class="pc-ex-row">'
+      + '<div class="pc-ex-name">' + (i + 1) + '</div>'
+      + '<label class="pc-field"><span>Кг</span><input type="text" inputmode="decimal" value="' + esc(String(x.kg === 0 ? '' : (x.kg || ''))) + '" data-ses-input data-ex="' + bi + '" data-i="' + i + '" data-field="kg"></label>'
+      + '<label class="pc-field"><span>Повт</span><input type="text" value="' + esc(String(x.reps || '')) + '" data-ses-input data-ex="' + bi + '" data-i="' + i + '" data-field="reps"></label>'
+      + '<button class="mini-ghost" data-action="ses-set-del" data-ex="' + bi + '" data-i="' + i + '" aria-label="Удалить подход">' + ic('x') + '</button>'
+      + '</div>').join('');
+    return '<div class="ex-section" style="margin-top:13px"><h4>' + esc(ex ? ex.name : b.id) + '</h4>'
+      + '<div class="pc-ex-list">' + rows + '</div>'
+      + '<button class="mini-btn" style="margin-top:8px" data-action="ses-set-add" data-ex="' + bi + '">+ Подход</button></div>';
+  }).join('');
+  return {
+    title: 'Изменить тренировку',
+    body: '<div class="onb-sub">Поправь дату, вес и повторы. Лишние подходы можно удалить.</div>'
+      + '<label class="form-label">Дата</label>'
+      + '<input class="field-input" id="seDate" type="date" value="' + esc(d.date) + '">'
+      + blocks
+      + '<div class="sheet-note">Рекорды пересчитаются автоматически после сохранения.</div>',
+    actions: '<button class="btn-ghost" data-action="modal-close">Отмена</button>'
+      + '<button class="btn" data-action="save-session-edit">Сохранить</button>'
   };
 };
 
@@ -596,18 +630,20 @@ UI.measureFormSheet = function () {
 
 /* ---------- Своё упражнение ---------- */
 UI.customFormSheet = function () {
+  const d = App.customDraft || { editId: null, name: '', muscle: 'Грудь', equipment: '', desc: '', tip: '' };
+  const isEdit = !!d.editId;
   return {
-    title: 'Своё упражнение',
+    title: isEdit ? 'Изменить упражнение' : 'Своё упражнение',
     body: '<label class="form-label">Название</label>'
-      + '<input class="field-input" id="cName" type="text" placeholder="Например, тяга в наклоне">'
-      + '<div class="form-row" style="margin-top:8px"><div><label class="form-label">Мышца</label><select class="field-input" id="cMuscle">' + MUSCLES.filter(m => m !== 'Все').map(m => '<option>' + m + '</option>').join('') + '</select></div>'
-      + '<div><label class="form-label">Оборудование</label><input class="field-input" id="cEquip" type="text" placeholder="Гантели" list="equipList"></div></div>'
+      + '<input class="field-input" id="cName" type="text" value="' + esc(d.name || '') + '" placeholder="Например, тяга в наклоне">'
+      + '<div class="form-row" style="margin-top:8px"><div><label class="form-label">Мышца</label><select class="field-input" id="cMuscle">' + MUSCLES.filter(m => m !== 'Все').map(m => '<option' + (m === d.muscle ? ' selected' : '') + '>' + m + '</option>').join('') + '</select></div>'
+      + '<div><label class="form-label">Оборудование</label><input class="field-input" id="cEquip" type="text" value="' + esc(d.equipment || '') + '" placeholder="Гантели" list="equipList"></div></div>'
       + '<datalist id="equipList">' + EQUIPMENT.map(e => '<option value="' + e + '">').join('') + '</datalist>'
       + '<label class="form-label">Описание техники</label>'
-      + '<textarea class="field-input" id="cDesc" placeholder="Как выполнять упражнение, на что смотреть"></textarea>'
+      + '<textarea class="field-input" id="cDesc" placeholder="Как выполнять упражнение, на что смотреть">' + esc(d.desc || '') + '</textarea>'
       + '<label class="form-label">Короткая подсказка</label>'
-      + '<input class="field-input" id="cTip" type="text" placeholder="Одна главная мысль">'
-      + '<div class="sheet-note">Упражнение появится в библиотеке и его можно будет добавить в тренировку.</div>',
+      + '<input class="field-input" id="cTip" type="text" value="' + esc(d.tip || '') + '" placeholder="Одна главная мысль">'
+      + '<div class="sheet-note">' + (isEdit ? 'Изменения применятся везде: в библиотеке и тренировках.' : 'Упражнение появится в библиотеке и его можно будет добавить в тренировку.') + '</div>',
     actions: '<button class="btn-ghost" data-action="modal-close">Отмена</button>'
       + '<button class="btn" data-action="save-custom">Сохранить</button>'
   };

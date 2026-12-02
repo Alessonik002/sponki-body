@@ -1,5 +1,5 @@
 /* Sponki.inc — BODY · офлайн-кэш */
-const CACHE = 'sponki-body-v1';
+const CACHE = 'sponki-body-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -47,9 +47,9 @@ self.addEventListener('fetch', event => {
       }
       return res;
     }).catch(() => {
-      return caches.match(req).then(hit => {
+      return caches.match(req, { ignoreSearch: true }).then(hit => {
         if (hit) return hit;
-        if (req.mode === 'navigate') return caches.match('./index.html');
+        if (req.mode === 'navigate') return caches.match('./index.html', { ignoreSearch: true });
         return new Response('', { status: 504, statusText: 'offline' });
       });
     })

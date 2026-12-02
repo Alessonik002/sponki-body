@@ -475,6 +475,69 @@ function openSession(id) {
   openModal(UI.sessionSheet(session));
 }
 
+function copySession(id) {
+  const s = Store.get();
+  const sn = s.sessions.find(x => x.id === id);
+  if (!sn) return;
+  if (s.active) {
+    toast('Сначала заверши текущую тренировку');
+    return;
+  }
+  const exercises = (sn.exercises || []).map(b => ({
+    id: b.id,
+    sets: (b.sets || []).map(x => ({ kg: x.kg, reps: x.reps, done: false }))
+  })).filter(b => exById(b.id) && b.sets.length);
+  if (!exercises.length) {
+    toast('В этой тренировке нет упражнений');
+    return;
+  }
+  s.active = {
+    dayKey: sn.dayKey || 'copy',
+    dayTitle: sn.dayTitle || 'Копия тренировки',
+    startedAt: Date.now(),
+    exercises: exercises
+  };
+  Store.save(true);
+  closeModal();
+  App.openEx = 0;
+  App.restUntil = 0;
+  App.restTotal = 0;
+  navigate('workout');
+  toast('Тренировка скопирована — можно начинать');
+}
+
+function openSessionEdit(id) {
+  const s = Store.get();
+  const sn = s.sessions.find(x => x.id === id);
+  if (!sn) return;
+  App.sessionDraft = {
+    id: sn.id,
+    date: sn.date,
+    exercises: (sn.exercises || []).map(b => ({
+      id: b.id,
+      sets: (b.sets || []).map(x => ({ kg: x.kg, reps: x.reps, done: !!x.done }))
+    }))
+  };
+  openModal(UI.sessionEditSheet(App.sessionDraft));
+}
+
+function saveSessionEdit() {
+  const s = Store.get();
+  const d = App.sessionDraft;
+  const sn = s.sessions.find(x => x.id === d.id);
+  if (!sn) return;
+  const dateEl = document.getElementById('seDate');
+  if (dateEl && dateEl.value) sn.date = dateEl.value;
+  sn.exercises = d.exercises
+    .map(b => ({ id: b.id, sets: b.sets.map(x => ({ kg: x.kg, reps: x.reps, done: x.done })) }))
+    .filter(b => b.sets.length);
+  sn.prs = [];
+  Store.save(true);
+  closeModal();
+  render({ keepScroll: true });
+  toast('Тренировка изменена');
+}
+
 function askDeleteSession(id) {
   App.pendingConfirm = function () {
     const s = Store.get();
@@ -527,18 +590,45 @@ function saveMeasurement() {
   toast('Замер сохранён');
 }
 
-function openCustomForm() {
+function openCustomForm(mode, ex) {
+  if (mode === 'edit' && ex) {
+    App.customDraft = { editId: ex.id, name: ex.name, muscle: ex.muscle, equipment: ex.equipment || '', desc: ex.desc || '', tip: ex.tip || '' };
+  } else if (mode === 'copy' && ex) {
+    App.customDraft = { editId: null, name: ex.name + ' (копия)', muscle: ex.muscle, equipment: ex.equipment || '', desc: ex.desc || '', tip: ex.tip || '' };
+  } else {
+    App.customDraft = { editId: null, name: '', muscle: 'Грудь', equipment: '', desc: '', tip: '' };
+  }
   openModal(UI.customFormSheet());
 }
 
 function saveCustom() {
   const s = Store.get();
+  const draft = App.customDraft || {};
   const name = ((document.getElementById('cName') || {}).value || '').trim();
   const muscle = (document.getElementById('cMuscle') || {}).value || 'Все';
   const equipment = ((document.getElementById('cEquip') || {}).value || '').trim() || 'Свой вес';
   const desc = ((document.getElementById('cDesc') || {}).value || '').trim();
   const tip = ((document.getElementById('cTip') || {}).value || '').trim();
   if (!name) { toast('Впиши название упражнения'); return; }
+
+  if (draft.editId) {
+    const ex = s.customExercises.find(x => x.id === draft.editId);
+    if (ex) {
+      ex.name = name;
+      ex.muscle = muscle === 'Все' ? 'Другое' : muscle;
+      ex.equipment = equipment;
+      ex.desc = desc || tip || ex.desc;
+      ex.tip = tip || ex.tip;
+      ex.tags = [ex.muscle, ex.equipment];
+      ex.bodyweight = /свой вес/i.test(equipment);
+    }
+    Store.save(true);
+    closeModal();
+    render({ keepScroll: true });
+    toast('Упражнение изменено');
+    return;
+  }
+
   const ex = {
     id: 'custom-' + Date.now(),
     name: name,
@@ -560,6 +650,27 @@ function saveCustom() {
   closeModal();
   navigate('library');
   toast('Упражнение добавлено в библиотеку');
+}
+
+function deleteCustomExercise(exId) {
+  const s = Store.get();
+  App.pendingConfirm = function () {
+    s.customExercises = s.customExercises.filter(x => x.id !== exId);
+    if (s.program.custom) {
+      s.program.custom.days.forEach(d => { d.ex = d.ex.filter(e => e.id !== exId); });
+    }
+    Store.save(true);
+    App.modal = null;
+    renderModal();
+    render({ keepScroll: true });
+    toast('Упражнение удалено');
+  };
+  openModal(UI.confirmSheet({
+    title: 'Удалить упражнение?',
+    text: 'Упражнение исчезнет из библиотеки и из своей программы. Записи в истории останутся.',
+    label: 'Удалить',
+    danger: true
+  }));
 }
 
 function openProfileForm() {
@@ -756,6 +867,31 @@ function deleteProgramCustom() {
     label: 'Удалить',
     danger: true
   }));
+}
+
+function copyProgramCustom() {
+  const s = Store.get();
+  const c = s.program.custom;
+  if (!c) return;
+  newProgramDraft(true);
+  App.programDraft.name = (c.name || 'Моя программа') + ' (копия)';
+  openModal(UI.programEditorSheet());
+}
+
+function copyTemplateToCustom() {
+  const s = Store.get();
+  const tpl = PROGRAM_TEMPLATES[s.program.format] || PROGRAM_TEMPLATES[4];
+  App.programDraft = {
+    name: tpl.name + ' (моя)',
+    days: JSON.parse(JSON.stringify(tpl.days)).map((d, i) => ({
+      key: 'my-' + (i + 1) + '-' + Date.now(),
+      title: d.title,
+      dow: d.dow,
+      focus: d.focus || '',
+      ex: d.ex
+    }))
+  };
+  openModal(UI.programEditorSheet());
 }
 
 function setFormat(f) {
@@ -1082,10 +1218,28 @@ function handleAction(action, el) {
     case 'lib-filter': App.libFilter = el.dataset.muscle || 'Все'; render({ keepScroll: true }); break;
     case 'add-custom': openCustomForm(); break;
     case 'save-custom': saveCustom(); break;
+    case 'edit-custom': openCustomForm('edit', exById(el.dataset.ex)); break;
+    case 'copy-custom': openCustomForm('copy', exById(el.dataset.ex)); break;
+    case 'delete-custom': deleteCustomExercise(el.dataset.ex); break;
     case 'period': App.period = el.dataset.period || 'month'; render({ keepScroll: true }); break;
     case 'history': openHistory(); break;
     case 'open-session': openSession(el.dataset.id); break;
     case 'delete-session': askDeleteSession(el.dataset.id); break;
+    case 'edit-session': openSessionEdit(el.dataset.id); break;
+    case 'copy-session': copySession(el.dataset.id); break;
+    case 'save-session-edit': saveSessionEdit(); break;
+    case 'ses-set-add': {
+      const b = App.sessionDraft.exercises[num(el.dataset.ex)];
+      if (b) b.sets.push({ kg: '', reps: '', done: true });
+      openModal(UI.sessionEditSheet(App.sessionDraft));
+      break;
+    }
+    case 'ses-set-del': {
+      const b = App.sessionDraft.exercises[num(el.dataset.ex)];
+      if (b) b.sets.splice(num(el.dataset.i), 1);
+      openModal(UI.sessionEditSheet(App.sessionDraft));
+      break;
+    }
     case 'measurements': openMeasurements(); break;
     case 'add-measure': openMeasureForm(); break;
     case 'save-measure': saveMeasurement(); break;
@@ -1113,6 +1267,8 @@ function handleAction(action, el) {
     case 'program-open-editor': openProgramEditor(!!Store.get().program.custom); break;
     case 'program-custom-edit': openProgramEditor(true); break;
     case 'program-custom-del': deleteProgramCustom(); break;
+    case 'pc-custom-copy': copyProgramCustom(); break;
+    case 'pc-template-copy': copyTemplateToCustom(); break;
     case 'pc-day-add': {
       const d = App.programDraft;
       const used = d.days.map(x => x.dow);
@@ -1223,6 +1379,11 @@ document.addEventListener('input', function (e) {
     const day = App.programDraft.days[num(t.dataset.day)];
     const e = day && day.ex[num(t.dataset.i)];
     if (e) e[t.dataset.field] = t.value;
+  }
+  if (t.matches('[data-ses-input]') && App.sessionDraft) {
+    const b = App.sessionDraft.exercises[num(t.dataset.ex)];
+    const set = b && b.sets[num(t.dataset.i)];
+    if (set) set[t.dataset.field] = t.value;
   }
 });
 
