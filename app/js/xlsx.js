@@ -35,7 +35,7 @@ function buildXlsx(sheets) {
     return s;
   }
 
-  function sheetXml(rows) {
+  function sheetXml(rows, merges) {
     let body = '';
     for (let r = 0; r < rows.length; r++) {
       let cells = '';
@@ -52,9 +52,12 @@ function buildXlsx(sheets) {
       }
       body += '<row r="' + (r + 1) + '">' + cells + '</row>';
     }
+    const mergeXml = (merges && merges.length)
+      ? '<mergeCells count="' + merges.length + '">' + merges.map(m => '<mergeCell ref="' + m + '"/>').join('') + '</mergeCells>'
+      : '';
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-      + '<sheetData>' + body + '</sheetData></worksheet>';
+      + '<sheetData>' + body + '</sheetData>' + mergeXml + '</worksheet>';
   }
 
   const files = [];
@@ -68,7 +71,7 @@ function buildXlsx(sheets) {
     sheetsXml += '<sheet name="' + esc(sheets[i].name) + '" sheetId="' + n + '" r:id="rId' + n + '"/>';
     wbRels += '<Relationship Id="rId' + n + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + n + '.xml"/>';
     types += '<Override PartName="/xl/worksheets/sheet' + n + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
-    add('xl/worksheets/sheet' + n + '.xml', sheetXml(sheets[i].rows));
+    add('xl/worksheets/sheet' + n + '.xml', sheetXml(sheets[i].rows, sheets[i].merges));
   }
   const stylesRid = 'rId' + (sheets.length + 1);
 

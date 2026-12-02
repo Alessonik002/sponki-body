@@ -957,36 +957,50 @@ function exportExcel() {
     return;
   }
 
-  const summary = [['Дата', 'Тренировка', 'Длительность, мин', 'Упражнений', 'Подходов', 'Объём, кг']];
-  const sets = [['Дата', 'Тренировка', 'Упражнение', 'Подход', 'Вес, кг', 'Повторы']];
+  const rows = [['дата', 'тренировка', 'упражнения', 'подход', 'количество(раз)', 'вес(кг)']];
+  const merges = [];
+  let r = 2;
 
   sessions.forEach(sn => {
-    let exCount = 0;
-    let setCount = 0;
-    let vol = 0;
-    (sn.exercises || []).forEach(block => {
-      const ex = exById(block.id);
-      const name = ex ? ex.name : block.id;
-      exCount++;
-      (block.sets || []).forEach((x, i) => {
-        if (!x.done) return;
-        setCount++;
-        vol += setVolume(ex, x);
-        sets.push([sn.date, sn.dayTitle, name, i + 1, num(x.kg) || 0, num(x.reps) || 0]);
+    const blocks = (sn.exercises || []).map(b => ({
+      name: (exById(b.id) || {}).name || b.id,
+      sets: (b.sets || []).filter(x => x.done)
+    })).filter(b => b.sets.length);
+    if (!blocks.length) return;
+
+    const wStart = r;
+    const d = parseISO(sn.date);
+    const dateStr = pad2(d.getDate()) + '.' + pad2(d.getMonth() + 1) + '.' + String(d.getFullYear()).slice(-2);
+
+    blocks.forEach((b, bi) => {
+      const eStart = r;
+      b.sets.forEach((x, i) => {
+        rows.push([
+          bi === 0 && i === 0 ? dateStr : '',
+          bi === 0 && i === 0 ? (sn.dayTitle || '') : '',
+          i === 0 ? b.name : '',
+          i + 1,
+          num(x.reps) || 0,
+          num(x.kg) || 0
+        ]);
+        r++;
       });
+      if (b.sets.length > 1) merges.push('C' + eStart + ':C' + (r - 1));
     });
-    summary.push([sn.date, sn.dayTitle, Math.round((sn.durationSec || 0) / 60), exCount, setCount, Math.round(vol)]);
+
+    const wEnd = r - 1;
+    if (wEnd > wStart) {
+      merges.push('A' + wStart + ':A' + wEnd);
+      merges.push('B' + wStart + ':B' + wEnd);
+    }
   });
 
-  const bytes = buildXlsx([
-    { name: 'Тренировки', rows: summary },
-    { name: 'Подходы', rows: sets }
-  ]);
+  const bytes = buildXlsx([{ name: 'Отчёт', rows: rows, merges: merges }]);
   const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'sponki-body-trenirovki-' + isoDate(new Date()) + '.xlsx';
+  a.download = 'sponki-body-otchet-' + isoDate(new Date()) + '.xlsx';
   document.body.appendChild(a);
   a.click();
   setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1200);
