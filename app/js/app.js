@@ -1728,6 +1728,24 @@ document.addEventListener('input', function (e) {
 });
 
 document.addEventListener('change', function (e) {
+  const t = e.target;
+  if (t.matches && t.matches('[data-set-input]')) {
+    syncSetInputs(num(t.dataset.ex), num(t.dataset.set));
+    Store.save();
+    return;
+  }
+  if (t.matches && t.matches('[data-pc-input]') && App.programDraft) {
+    const day = App.programDraft.days[num(t.dataset.day)];
+    const ex0 = day && day.ex[num(t.dataset.i)];
+    if (ex0) ex0[t.dataset.field] = t.value;
+    return;
+  }
+  if (t.matches && t.matches('[data-ses-input]') && App.sessionDraft) {
+    const b = App.sessionDraft.exercises[num(t.dataset.ex)];
+    const set0 = b && b.sets[num(t.dataset.i)];
+    if (set0) set0[t.dataset.field] = t.value;
+    return;
+  }
   if (e.target.id === 'exSelect') {
     App.exChart = e.target.value;
     render({ keepScroll: true });

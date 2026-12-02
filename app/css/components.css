@@ -115,6 +115,8 @@
   .set-row.done .set-n{background:transparent;color:var(--muted)}
   .val{text-align:center;font-size:12.5px;font-weight:650;font-variant-numeric:tabular-nums}
   input.val{width:100%;min-width:0;border:0;background:none;color:var(--text);padding:3px 0;border-radius:6px;font:inherit;font-size:12.5px;font-weight:650;text-align:center;font-variant-numeric:tabular-nums;appearance:none}
+  select.val{width:100%;min-width:0;border:0;background:none;color:var(--text);padding:3px 0;border-radius:6px;font-size:12.5px;font-weight:650;font-variant-numeric:tabular-nums;appearance:none;-webkit-appearance:none;text-align:center;text-align-last:center;cursor:pointer}
+  .pc-sel{width:56px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--text);font-size:10.5px;outline:none;appearance:none;-webkit-appearance:none;text-align:center;text-align-last:center;cursor:pointer}
   input.val:focus{outline:1.5px solid var(--accent);background:var(--accent-soft);outline-offset:0}
   .wo-hint{font-size:8.5px;line-height:1.4;color:var(--muted);margin-top:7px}
   .set-check{justify-self:end;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line);background:transparent;color:transparent;display:grid;place-items:center}

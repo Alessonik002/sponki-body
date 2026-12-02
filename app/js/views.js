@@ -26,6 +26,23 @@ UI.empty = function (title, text, action) {
   return '<div class="empty">' + ic('dumbbell') + '<b>' + title + '</b>' + text + (action || '') + '</div>';
 };
 
+/* Прокрутка-колесо (на iOS открывается системное колесо выбора) */
+const SETS_VALUES = [];
+for (let i = 1; i <= 15; i++) SETS_VALUES.push(String(i));
+const REPS_VALUES = ['1','2','3','4','5','6','7','8','9','10','11','12','13','14','15','16','17','18','19','20','21','22','23','24','25','30',
+  '3–5', '5–8', '6–10', '8–10', '8–12', '10–15', '12–15', '15–20', '20–25',
+  '30 с', '40 с', '45 с', '60 с', '90 с'];
+
+UI.wheelSelect = function (attrs, cur, values) {
+  const curStr = cur === 0 || cur ? String(cur) : '';
+  let opts = '';
+  if (curStr && values.indexOf(curStr) < 0) {
+    opts += '<option selected>' + esc(curStr) + '</option>';
+  }
+  opts += values.map(v => '<option' + (v === curStr ? ' selected' : '') + '>' + v + '</option>').join('');
+  return '<select ' + attrs + '>' + opts + '</select>';
+};
+
 UI.exerciseRow = function (ex) {
   return '<button class="ex" data-action="open-ex" data-ex="' + ex.id + '" data-muscle="' + esc(ex.muscle) + '">'
     + '<span class="ex-icon">' + ic(ex.bodyweight ? 'activity' : 'dumbbell') + '</span>'
@@ -164,7 +181,7 @@ UI.workout = function () {
       return '<div class="set-row' + (set.done ? ' done' : '') + '">'
         + '<span class="set-n">' + (j + 1) + '</span>'
         + '<input class="val" type="text" inputmode="decimal" value="' + (set.kg === '' ? '' : set.kg) + '" placeholder="' + (last ? last.kg : (ex.bodyweight ? (s.profile.weightKg || '') : '0')) + '" data-set-input data-ex="' + i + '" data-set="' + j + '" data-field="kg" aria-label="Вес, подход ' + (j + 1) + '">'
-        + '<input class="val" type="text" inputmode="numeric" value="' + (set.reps === '' ? '' : set.reps) + '" placeholder="' + (isTimeExercise(ex) ? '40' : '8') + '" data-set-input data-ex="' + i + '" data-set="' + j + '" data-field="reps" aria-label="Повторы, подход ' + (j + 1) + '">'
+        + UI.wheelSelect('class="val val-sel" data-set-input data-ex="' + i + '" data-set="' + j + '" data-field="reps" aria-label="Повторы, подход ' + (j + 1) + '"', set.reps === '' ? (isTimeExercise(ex) ? '40 с' : '8') : set.reps, REPS_VALUES)
         + '<button class="set-check" data-action="check-set" data-ex="' + i + '" data-set="' + j + '" aria-label="Отметить подход">' + ic('check') + '</button></div>';
     }).join('');
 
@@ -641,7 +658,7 @@ UI.sessionEditSheet = function (d) {
     const rows = b.sets.map((x, i) => '<div class="pc-ex-row">'
       + '<div class="pc-ex-name">' + (i + 1) + '</div>'
       + '<label class="pc-field"><span>Кг</span><input type="text" inputmode="decimal" value="' + esc(String(x.kg === 0 ? '' : (x.kg || ''))) + '" data-ses-input data-ex="' + bi + '" data-i="' + i + '" data-field="kg"></label>'
-      + '<label class="pc-field"><span>Повт</span><input type="text" value="' + esc(String(x.reps || '')) + '" data-ses-input data-ex="' + bi + '" data-i="' + i + '" data-field="reps"></label>'
+      + '<label class="pc-field"><span>Повт</span>' + UI.wheelSelect('class="pc-sel" data-ses-input data-ex="' + bi + '" data-i="' + i + '" data-field="reps"', x.reps || '8', REPS_VALUES) + '</label>'
       + '<button class="mini-ghost" data-action="ses-set-del" data-ex="' + bi + '" data-i="' + i + '" aria-label="Удалить подход">' + ic('x') + '</button>'
       + '</div>').join('');
     return '<div class="ex-section" style="margin-top:13px"><h4>' + esc(ex ? ex.name : b.id) + '</h4>'
@@ -775,8 +792,8 @@ UI.pcDaySheet = function (idx) {
     return '<div class="pc-ex-row" data-drag-row data-drag-kind="pc" data-drag-scope="' + idx + '" data-i="' + i + '">'
       + '<span class="drag-grip">≡</span>'
       + '<div class="pc-ex-name">' + esc(ex ? ex.name : e.id) + '</div>'
-      + '<label class="pc-field"><span>Подх.</span><input type="text" inputmode="numeric" value="' + esc(String(e.sets)) + '" data-pc-input data-day="' + idx + '" data-i="' + i + '" data-field="sets"></label>'
-      + '<label class="pc-field"><span>Повт</span><input type="text" value="' + esc(String(e.reps)) + '" data-pc-input data-day="' + idx + '" data-i="' + i + '" data-field="reps"></label>'
+      + '<label class="pc-field"><span>Подх.</span>' + UI.wheelSelect('class="pc-sel" data-pc-input data-day="' + idx + '" data-i="' + i + '" data-field="sets"', e.sets, SETS_VALUES) + '</label>'
+      + '<label class="pc-field"><span>Повт</span>' + UI.wheelSelect('class="pc-sel" data-pc-input data-day="' + idx + '" data-i="' + i + '" data-field="reps"', e.reps, REPS_VALUES) + '</label>'
       + '<button class="mini-ghost" data-action="pc-ex-del" data-idx="' + idx + '" data-i="' + i + '" aria-label="Удалить">' + ic('x') + '</button>'
       + '</div>';
   }).join('');
