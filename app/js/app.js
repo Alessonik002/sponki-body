@@ -41,7 +41,7 @@ function navigate(name, replace) {
     if (replace) history.replaceState(null, '', hash);
     else history.pushState(null, '', hash);
   }
-  render();
+  render({ resetScroll: true });
 }
 
 function toast(text) {
@@ -112,7 +112,7 @@ function render(opts) {
   const el = ensureScreen();
   const top = el.scrollTop;
   el.innerHTML = html;
-  el.scrollTop = opts && opts.keepScroll ? top : 0;
+  el.scrollTop = opts && opts.resetScroll ? 0 : top;
 }
 
 /* ---------- модальные окна ---------- */
@@ -452,7 +452,7 @@ function addToWorkout(exId) {
   if (s.active.exercises.some(x => x.id === exId)) { toast('Это упражнение уже есть'); return; }
   const ex = exById(exId);
   if (!ex) return;
-  s.active.exercises.push({ id: exId, sets: makeSets(ex, { sets: 3, reps: '10' }) });
+  s.active.exercises.push({ id: exId, sets: makeSets(ex, { sets: 4, reps: '10' }) });
   Store.save(true);
   App.openEx = s.active.exercises.length - 1;
   closeModal();
@@ -825,8 +825,30 @@ function newProgramDraft(fromCustom) {
 }
 
 function openProgramEditor(fromCustom) {
-  newProgramDraft(fromCustom);
+  const s = Store.get();
+  if (!fromCustom && s.program.draft && s.program.draft.days && s.program.draft.days.length) {
+    App.programDraft = JSON.parse(JSON.stringify(s.program.draft));
+    toast('Продолжаем черновик');
+  } else {
+    newProgramDraft(fromCustom);
+  }
   openModal(UI.programEditorSheet());
+}
+
+function persistProgramDraft() {
+  if (!App.programDraft) return;
+  const s = Store.get();
+  s.program.draft = JSON.parse(JSON.stringify(App.programDraft));
+  Store.save(true);
+}
+
+function clearProgramDraft() {
+  const s = Store.get();
+  s.program.draft = null;
+  Store.save(true);
+  newProgramDraft(false);
+  openModal(UI.programEditorSheet());
+  toast('Черновик очищен — начинаем заново');
 }
 
 function saveProgramCustom() {
@@ -870,6 +892,7 @@ function saveProgramCustom() {
     progressStep: entry.progressStep,
     saveId: entry.id
   };
+  s.program.draft = null;
   Store.save(true);
   closeModal();
   navigate('program');
@@ -1569,6 +1592,7 @@ function handleAction(action, el) {
       openWheel(field === 'sets' ? 'Подходы' : 'Повторы', field === 'sets' ? SETS_VALUES : REPS_VALUES, e1[field], function (v) {
         const e2 = App.programDraft.days[wdi].ex[wei];
         if (e2) e2[field] = v;
+        persistProgramDraft();
         openModal(UI.pcDaySheet(wdi));
       });
       break;
@@ -1617,11 +1641,12 @@ function handleAction(action, el) {
       let dow = 1;
       while (used.indexOf(dow) >= 0 && dow < 7) dow++;
       d.days.push({ key: '', title: 'День ' + (d.days.length + 1), dow: dow, focus: '', ex: [] });
+      persistProgramDraft();
       openModal(UI.programEditorSheet());
       break;
     }
     case 'pc-day-edit': openModal(UI.pcDaySheet(num(el.dataset.idx))); break;
-    case 'pc-day-del': App.programDraft.days.splice(num(el.dataset.idx), 1); openModal(UI.programEditorSheet()); break;
+    case 'pc-day-del': App.programDraft.days.splice(num(el.dataset.idx), 1); persistProgramDraft(); openModal(UI.programEditorSheet()); break;
     case 'pc-day-done': openModal(UI.programEditorSheet()); break;
     case 'pc-day-dow': {
       const idx = num(el.dataset.idx);
@@ -1632,6 +1657,7 @@ function handleAction(action, el) {
         break;
       }
       days[idx].dow = dow;
+      persistProgramDraft();
       openModal(UI.pcDaySheet(idx));
       break;
     }
@@ -1656,11 +1682,12 @@ function handleAction(action, el) {
       let added = 0;
       picked.forEach(id => {
         if (!day.ex.some(e => e.id === id)) {
-          day.ex.push({ id: id, sets: 3, reps: '8–12' });
+          day.ex.push({ id: id, sets: 4, reps: '8–12' });
           added++;
         }
       });
       App.pcPicked = [];
+      persistProgramDraft();
       openModal(UI.pcDaySheet(idx));
       toast(added ? 'Добавлено упражнений: ' + added : 'Ничего не выбрано');
       break;
@@ -1681,10 +1708,12 @@ function handleAction(action, el) {
     case 'pc-ex-del': {
       const idx = num(el.dataset.idx);
       App.programDraft.days[idx].ex.splice(num(el.dataset.i), 1);
+      persistProgramDraft();
       openModal(UI.pcDaySheet(idx));
       break;
     }
     case 'pc-save': saveProgramCustom(); break;
+    case 'pc-draft-clear': clearProgramDraft(); break;
     case 'export': exportBackup(); break;
     case 'export-excel': exportExcel(); break;
     case 'import': importBackup(); break;
@@ -1751,17 +1780,25 @@ document.addEventListener('input', function (e) {
   }
   if (t.id === 'pcName' && App.programDraft) {
     App.programDraft.name = t.value;
+    persistProgramDraft();
   }
   if (t.id === 'pcStep' && App.programDraft) {
     App.programDraft.progressStep = t.value;
+    persistProgramDraft();
   }
   if (t.id === 'pcDayTitle' && App.programDraft) {
     const day = App.programDraft.days[num(t.dataset.idx)];
-    if (day) day.title = t.value;
+    if (day) {
+      day.title = t.value;
+      persistProgramDraft();
+    }
   }
   if (t.id === 'pcDayFocus' && App.programDraft) {
     const day = App.programDraft.days[num(t.dataset.idx)];
-    if (day) day.focus = t.value;
+    if (day) {
+      day.focus = t.value;
+      persistProgramDraft();
+    }
   }
   if (t.matches('[data-pc-input]') && App.programDraft) {
     const day = App.programDraft.days[num(t.dataset.day)];
@@ -2014,6 +2051,7 @@ function commitDragOrder() {
   if (st.kind === 'pc') {
     const day = App.programDraft.days[st.scope];
     if (day) day.ex = order.map(k => st.snapshot[k]);
+    persistProgramDraft();
     openModal(UI.pcDaySheet(st.scope));
   } else {
     const a = Store.get().active;

@@ -13,7 +13,7 @@ const Store = (() => {
       version: 1,
       profile: null,
       settings: { theme: 'a', restSec: 150, installHint: true, restSound: true, reminder: { enabled: false, time: '19:00', days: [1, 3, 5] } },
-      program: { format: 4, startedAt: null, weeks: 12, custom: null, progressStep: 2.5, saved: [] },
+      program: { format: 4, startedAt: null, weeks: 12, custom: null, progressStep: 2.5, saved: [], draft: null },
       goals: [],
       achievements: {},
       customExercises: [],

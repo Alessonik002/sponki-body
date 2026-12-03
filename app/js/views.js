@@ -776,7 +776,9 @@ UI.programEditorSheet = function () {
       + '<div class="form-note" style="margin-top:4px">На сколько кг повышать вес каждый следующий раз этого дня.</div>'
       + '<label class="form-label">Дни тренировок</label>'
       + '<div class="card list">' + (rows || '<div class="empty" style="padding:18px 8px">Пока нет дней</div>') + '</div>'
-      + '<button class="btn-outline" style="width:100%;margin-top:10px" data-action="pc-day-add">' + ic('plus') + 'Добавить день</button>',
+      + '<button class="btn-outline" style="width:100%;margin-top:10px" data-action="pc-day-add">' + ic('plus') + 'Добавить день</button>'
+      + '<div class="form-note">Черновик сохраняется автоматически после каждого дня — можно закрыть и вернуться позже.</div>'
+      + '<button class="btn-ghost" style="width:100%;margin-top:6px" data-action="pc-draft-clear">Начать с нуля</button>',
     actions: '<button class="btn-ghost" data-action="modal-close">Отмена</button>'
       + '<button class="btn" data-action="pc-save">Сохранить</button>'
   };
