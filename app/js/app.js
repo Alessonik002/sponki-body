@@ -1925,7 +1925,7 @@ function restAlarm() {
   const s = Store.get();
   const soundOn = !s.settings || s.settings.restSound !== false;
   try {
-    if (userGestured && navigator.vibrate) navigator.vibrate([180, 90, 180]);
+    if (userGestured && navigator.vibrate) navigator.vibrate([280, 120, 280, 120, 280]);
   } catch (e) { /* пусто */ }
   if (!soundOn) return;
   try {
@@ -1946,8 +1946,9 @@ function restAlarm() {
       o.start(t0);
       o.stop(t0 + dur + 0.05);
     };
-    beep(880, 0, 0.18);
-    beep(660, 0.24, 0.24);
+    beep(880, 0, 0.2);
+    beep(880, 0.3, 0.2);
+    beep(660, 0.6, 0.3);
   } catch (e) { /* пусто */ }
 }
 
