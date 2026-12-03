@@ -38,8 +38,7 @@ UI.wheelSheet = function () {
   const items = w.values.map((v, i) => '<div class="wheel-item' + (i === w.current ? ' active' : '') + '">' + esc(String(v)) + '</div>').join('');
   return {
     title: w.title || 'Выбор',
-    body: '<div class="wheel-wrap"><div class="wheel-band"></div><div class="wheel" id="wheelCol">' + items + '</div></div>'
-      + '<div class="sheet-note">Прокрути колесо и нажми «Готово».</div>',
+    body: '<div class="wheel-wrap"><div class="wheel-band"></div><div class="wheel" id="wheelCol">' + items + '</div></div>',
     actions: '<button class="btn" data-action="wheel-done">Готово</button>'
   };
 };

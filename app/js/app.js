@@ -1955,7 +1955,7 @@ document.addEventListener('pointerdown', unlockRestAudio, { once: true });
 document.addEventListener('click', unlockRestAudio, { once: true });
 
 /* ---------- колесо-барабан ---------- */
-const WHEEL_ITEM_H = 44;
+const WHEEL_ITEM_H = 38;
 
 function openWheel(title, values, current, onPick) {
   let list = values.slice();
