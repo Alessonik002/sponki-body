@@ -899,7 +899,8 @@ UI.restSheet = function () {
     body: '<div class="onb-sub">Таймер запускается после отметки подхода.</div>'
       + '<div class="chips-wrap" style="margin-top:12px">' + opts.map(v => '<button class="pick' + (v === cur ? ' active' : '') + '" data-action="set-rest" data-sec="' + v + '">' + fmtTime(v) + '</button>').join('') + '</div>'
       + '<button class="menu-row" style="width:100%;margin-top:14px;border-top:1px solid var(--line);border-radius:0;padding:12px 0 0" data-action="toggle-rest-sound"><span class="menu-ic">' + ic('bell') + '</span><span class="menu-label">Звук и вибрация в конце</span><span class="menu-val">' + (soundOn ? 'вкл' : 'выкл') + '</span>' + ic('chev-r', 'chev') + '</button>'
-      + '<div class="sheet-note">В конце отдыха телефон пикнет и завибрирует. Если звук выключен — останется вибрация.</div>',
+      + '<button class="btn-outline" style="width:100%;margin-top:12px" data-action="test-alarm">' + ic('play') + 'Проверить сигнал</button>'
+      + '<div class="sheet-note">В конце отдыха телефон пикнет трижды и завибрирует. Если звук выключен — останется вибрация.</div>',
     actions: '<button class="btn" data-action="modal-close">Готово</button>'
   };
 };

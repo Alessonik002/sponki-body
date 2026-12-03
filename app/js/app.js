@@ -1535,6 +1535,11 @@ function handleAction(action, el) {
       }
       break;
     }
+    case 'test-alarm':
+      unlockRestAudio();
+      restAlarm();
+      toast('Это сигнал конца отдыха');
+      break;
     case 'add-goal': openGoalForm(null); break;
     case 'edit-goal': openGoalForm(el.dataset.id); break;
     case 'wheel-done': wheelDone(); break;
@@ -1925,7 +1930,7 @@ function restAlarm() {
   const s = Store.get();
   const soundOn = !s.settings || s.settings.restSound !== false;
   try {
-    if (userGestured && navigator.vibrate) navigator.vibrate([280, 120, 280, 120, 280]);
+    if (navigator.vibrate) navigator.vibrate([350, 150, 350, 150, 450]);
   } catch (e) { /* пусто */ }
   if (!soundOn) return;
   try {
@@ -2137,11 +2142,19 @@ function tick() {
     if (left <= 0) {
       App.restUntil = 0;
       App.restTotal = 0;
-      restAlarm();
+      if (document.hidden) App.pendingAlarm = true;
+      else restAlarm();
       if (App.screen === 'workout' && !App.modal) render({ keepScroll: true });
     }
   }
 }
+
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden && App.pendingAlarm) {
+    App.pendingAlarm = false;
+    restAlarm();
+  }
+});
 
 setInterval(tick, 1000);
 
