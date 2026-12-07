@@ -264,6 +264,7 @@ function startWorkout(dayKey) {
   App.openEx = 0;
   clearRest();
   navigate('workout');
+  keepScreenAwake();
   toast('Тренировка началась');
 }
 
@@ -325,6 +326,7 @@ function startRest() {
   App.restUntil = Date.now() + sec * 1000;
   persistRest();
   prepareRestNotification();
+  keepScreenAwake();
 }
 
 function persistRest() {
@@ -434,6 +436,7 @@ function finishWorkout() {
   App.openEx = null;
   App.pendingAlarm = false;
   clearRest();
+  releaseScreenAwake();
   Store.save(true);
   closeModal();
   App.screen = 'home';
@@ -451,6 +454,7 @@ function cancelWorkout() {
     App.openEx = null;
     App.pendingAlarm = false;
     clearRest();
+    releaseScreenAwake();
     render();
     toast('Тренировка отменена');
   };
@@ -521,6 +525,7 @@ function copySession(id) {
   App.openEx = 0;
   clearRest();
   navigate('workout');
+  keepScreenAwake();
   toast('Тренировка скопирована — можно начинать');
 }
 
@@ -1419,6 +1424,7 @@ function askReset() {
     App.openEx = null;
     App.pendingAlarm = false;
     clearRest();
+    releaseScreenAwake();
     App.modal = null;
     history.replaceState(null, '', location.pathname);
     render();
@@ -2105,6 +2111,24 @@ function deleteGoal(id) {
   }));
 }
 
+/* ---------- экран не гаснет во время тренировки ---------- */
+let wakeLock = null;
+
+async function keepScreenAwake() {
+  try {
+    if (!('wakeLock' in navigator)) return;
+    if (document.hidden || !Store.get().active) return;
+    if (wakeLock && !wakeLock.released) return;
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', function () { wakeLock = null; });
+  } catch (e) { wakeLock = null; }
+}
+
+function releaseScreenAwake() {
+  try { if (wakeLock && !wakeLock.released) wakeLock.release(); } catch (e) { /* пусто */ }
+  wakeLock = null;
+}
+
 /* ---------- звук и вибрация отдыха ---------- */
 let restAudioCtx = null;
 
@@ -2430,6 +2454,7 @@ function tick() {
 }
 
 document.addEventListener('visibilitychange', function () {
+  if (!document.hidden) keepScreenAwake();
   if (!document.hidden && App.pendingAlarm) {
     App.pendingAlarm = false;
     restAlarm();
@@ -2453,6 +2478,7 @@ async function init() {
     }
   }
   App.screen = currentScreen();
+  if (Store.get().active) keepScreenAwake();
   applyTheme();
   render();
   evaluateAchievements();
