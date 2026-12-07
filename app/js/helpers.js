@@ -124,12 +124,12 @@ function rutubeSearch(name) {
   return 'https://rutube.ru/search/?query=' + encodeURIComponent('техника ' + name);
 }
 
-function programWeek(date) {
-  const p = Store.get().program;
-  if (!p.startedAt) return 1;
-  const start = startOfWeek(parseISO(p.startedAt));
-  const diff = Math.round((startOfWeek(date || new Date()) - start) / (7 * DAY_MS));
-  return Math.min(p.weeks || 12, Math.max(1, diff + 1));
+/* Неделя месяца 1–5: недели считаются строками календаря с понедельника. */
+function monthWeek(date) {
+  const d = date || new Date();
+  const first = new Date(d.getFullYear(), d.getMonth(), 1);
+  const shift = (first.getDay() + 6) % 7;
+  return Math.min(5, Math.floor((d.getDate() - 1 + shift) / 7) + 1);
 }
 
 function plannedDays() {

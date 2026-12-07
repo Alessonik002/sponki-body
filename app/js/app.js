@@ -1418,6 +1418,17 @@ if (importProgramEl) {
 }
 
 function askReset() {
+  App.pendingConfirm = function () { askResetFinal(); };
+  openModal(UI.confirmSheet({
+    title: 'Удалить все данные?',
+    text: 'Профиль, программа, история тренировок и замеры исчезнут с этого телефона.',
+    note: 'Это нельзя отменить. Если нужна копия — сделай экспорт заранее.',
+    label: 'Продолжить',
+    danger: true
+  }));
+}
+
+function askResetFinal() {
   App.pendingConfirm = function () {
     Store.reset();
     App.screen = 'home';
@@ -1431,124 +1442,12 @@ function askReset() {
     toast('Все данные удалены');
   };
   openModal(UI.confirmSheet({
-    title: 'Удалить все данные?',
-    text: 'Профиль, программа, история и замеры исчезнут с этого телефона. Резервную копию можно сделать заранее.',
-    label: 'Удалить всё',
+    title: 'Точно удалить всё?',
+    text: 'Данные будут стёрты без возможности восстановления.',
+    note: 'Резервная копия: Профиль → Экспорт резервной копии.',
+    label: 'Удалить навсегда',
     danger: true
   }));
-}
-
-function fillDemo() {
-  App.pendingConfirm = function () { buildDemo(); };
-  openModal(UI.confirmSheet({
-    title: 'Заполнить демо-данными?',
-    text: 'Текущие профиль, история и замеры будут заменены демонстрационным набором за 6 недель.',
-    label: 'Заполнить',
-    danger: true
-  }));
-}
-
-function buildDemo() {
-  const s = Store.get();
-  const fmt = s.program.format || 4;
-  const tpl = PROGRAM_TEMPLATES[fmt] || PROGRAM_TEMPLATES[4];
-  const profile = s.profile || {};
-  const bodyweight = num(profile.weightKg) || 82;
-
-  s.profile = {
-    name: profile.name || 'Алекс',
-    sex: profile.sex || 'm',
-    weightKg: bodyweight,
-    goal: profile.goal || 'muscle',
-    experience: profile.experience || 'mid',
-    equipment: profile.equipment && profile.equipment.length ? profile.equipment : ['Штанга', 'Гантели', 'Блок', 'Тренажёры', 'Турник']
-  };
-
-  const start = addDays(startOfWeek(new Date()), -35);
-  const base = {
-    'bench-press': 60, 'incline-db': 22, squat: 80, rdl: 70, deadlift: 100,
-    'lat-pulldown': 55, pullup: 0, ohp: 35, 'lateral-raise': 8, curl: 12,
-    triceps: 25, 'leg-press': 120, plank: 0, crunch: 0
-  };
-  const best = {};
-  const sessions = [];
-
-  for (let w = 0; w < 6; w++) {
-    const weekStart = addDays(start, w * 7);
-    tpl.days.forEach((day, di) => {
-      const date = addDays(weekStart, day.dow - 1);
-      if (date > new Date()) return;
-      if ((w === 0 && di === tpl.days.length - 1) || (w === 2 && di === 1) || (w === 4 && di === 2)) return;
-
-      const exercises = [];
-      const prs = [];
-      day.ex.forEach(spec => {
-        const ex = exById(spec.id);
-        if (!ex) return;
-        const b = base[spec.id] || 20;
-        const weight = ex.bodyweight ? bodyweight : Math.round((b * (1 + w * 0.025)) / 2.5) * 2.5;
-        const sets = [];
-        for (let k = 0; k < spec.sets; k++) {
-          let reps;
-          if (isTimeExercise(ex)) reps = 40 + w * 3;
-          else if (ex.bodyweight) reps = /6/.test(spec.reps) ? 7 : 10;
-          else reps = parseTargetReps(spec.reps) + (k === spec.sets - 1 ? 1 : 0);
-          sets.push({ kg: weight, reps: reps, done: true });
-        }
-        exercises.push({ id: spec.id, sets });
-        if (isTimeExercise(ex)) return;
-
-        const bestSet = sets.reduce((a, x) => {
-          if (!a) return x;
-          if (x.kg > a.kg) return x;
-          if (x.kg === a.kg && x.reps > a.reps) return x;
-          return a;
-        }, null);
-        const prior = best[spec.id];
-        if (prior && (weight > prior.kg || (weight === prior.kg && bestSet.reps > prior.reps))) {
-          prs.push({ exId: spec.id, kg: weight, reps: bestSet.reps });
-        }
-        if (!prior || weight > prior.kg || (weight === prior.kg && bestSet.reps > prior.reps)) {
-          best[spec.id] = { kg: weight, reps: bestSet.reps };
-        }
-      });
-
-      sessions.push({
-        id: 'demo-' + w + '-' + di,
-        date: isoDate(date),
-        ts: date.getTime() + 18 * 3600 * 1000,
-        dayKey: day.key,
-        dayTitle: day.title,
-        durationSec: 2700 + w * 90 + di * 120,
-        exercises: exercises,
-        prs: prs
-      });
-    });
-  }
-
-  sessions.sort((a, b) => a.ts - b.ts);
-  s.sessions = sessions.reverse();
-  s.measurements = [];
-  for (let w = 0; w < 6; w++) {
-    const date = addDays(start, w * 7 + 6);
-    const weight = Math.round((bodyweight + (w < 3 ? w * 0.3 : 0.9 - (w - 3) * 0.1)) * 10) / 10;
-    s.measurements.push({
-      id: 'demo-m' + w,
-      date: isoDate(date),
-      weight: String(weight),
-      chest: String(104 + w), waist: String(84 - Math.round(w / 2)),
-      hips: '', arm: String(37 + Math.floor(w / 3))
-    });
-  }
-  s.program = { format: fmt, startedAt: isoDate(start), weeks: 12 };
-  s.settings.theme = s.settings.theme || 'a';
-  s.active = null;
-  App.screen = 'home';
-  App.openEx = null;
-  Store.save(true);
-  history.replaceState(null, '', '#home');
-  render();
-  toast('Демо-данные готовы: 6 недель истории');
 }
 
 /* ---------- установка PWA ---------- */
@@ -1895,7 +1794,6 @@ function handleAction(action, el) {
     case 'export': exportBackup(); break;
     case 'export-excel': exportExcel(); break;
     case 'import': importBackup(); break;
-    case 'demo': fillDemo(); break;
     case 'reset': askReset(); break;
     case 'install': openInstall(); break;
     case 'install-prompt': installPrompt(); break;

@@ -57,7 +57,7 @@ UI.home = function () {
   const name = s.profile ? s.profile.name : '';
   const week = weekInfo();
   const streak = planStreak();
-  const weekNo = programWeek();
+  const weekNo = monthWeek();
   const fmt = s.program.format;
   const prs = prsThisMonth();
   const volume = week.sessions.reduce((sum, x) => sum + sessionVolume(x), 0);
@@ -251,7 +251,7 @@ UI.program = function () {
   const custom = s.program.custom;
   const daysList = programDays(fmt);
   const week = weekInfo();
-  const weekNo = programWeek();
+  const weekNo = monthWeek();
   const totalWorkouts = daysList.length * s.program.weeks;
   const doneTotal = Store.get().sessions.length;
   const pct = totalWorkouts ? Math.min(100, Math.round(doneTotal / totalWorkouts * 100)) : 0;
@@ -308,7 +308,7 @@ UI.program = function () {
     + '<span class="tag tag-accent">' + (custom ? 'Своя' : 'Активна') + '</span></div>'
     + '<div class="card prog-hero"><div class="prog-title">' + esc(progName) + '</div>'
     + '<div class="prog-sub">' + esc(progNote) + '</div>'
-    + '<div class="prog-meta" style="margin-top:10px"><span>' + s.program.weeks + ' недель · ' + totalWorkouts + ' ' + plural(totalWorkouts, ['тренировка', 'тренировки', 'тренировок']) + '</span><span>Неделя ' + weekNo + ' из ' + s.program.weeks + '</span></div>'
+    + '<div class="prog-meta" style="margin-top:10px"><span>' + s.program.weeks + ' недель · ' + totalWorkouts + ' ' + plural(totalWorkouts, ['тренировка', 'тренировки', 'тренировок']) + '</span><span>Неделя ' + weekNo + '</span></div>'
     + '<div class="progress"><i style="width:' + pct + '%"></i></div>'
     + '<div class="prog-meta"><span>' + doneTotal + ' выполнено</span><span>' + pct + '% пройдено</span></div>'
     + '<div class="prog-step"><span>Шаг прогрессии, кг</span><input class="field-input" id="progStep" type="text" inputmode="decimal" value="' + esc(fmtKg(progressStep())) + '" style="width:70px;text-align:center" aria-label="Шаг прогрессии, кг"></div></div>'
@@ -486,7 +486,6 @@ UI.profile = function () {
     + '<button class="menu-row" data-action="export"><span class="menu-ic">' + ic('download') + '</span><span class="menu-label">Экспорт резервной копии</span>' + ic('chev-r', 'chev') + '</button>'
     + '<button class="menu-row" data-action="export-excel"><span class="menu-ic">' + ic('chart') + '</span><span class="menu-label">Выгрузка тренировок (Excel)</span><span class="menu-val">.xlsx</span>' + ic('chev-r', 'chev') + '</button>'
     + '<button class="menu-row" data-action="import"><span class="menu-ic">' + ic('layers') + '</span><span class="menu-label">Импорт из файла</span>' + ic('chev-r', 'chev') + '</button>'
-    + '<button class="menu-row" data-action="demo"><span class="menu-ic">' + ic('activity') + '</span><span class="menu-label">Заполнить демо-данными</span>' + ic('chev-r', 'chev') + '</button>'
     + '<button class="menu-row" data-action="reset"><span class="menu-ic">' + ic('logout') + '</span><span class="menu-label" style="color:#FF7A6B">Удалить все данные</span>' + ic('chev-r', 'chev') + '</button>'
     + '</div>'
 
