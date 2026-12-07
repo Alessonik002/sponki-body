@@ -206,7 +206,7 @@ UI.workout = function () {
   const restHtml = (App.restUntil && App.restUntil > Date.now())
     ? '<div class="rest-card" id="restBox"><svg class="rest-ring" viewBox="0 0 48 48"><circle class="tr" cx="24" cy="24" r="20" pathLength="100"/><circle class="fg" id="restArc" cx="24" cy="24" r="20" pathLength="100" stroke-dasharray="100" stroke-dashoffset="' + ((1 - restFrac) * 100) + '"/></svg>'
       + '<div class="rest-info"><div class="eyebrow">Отдых</div><div class="rest-time" id="restTime">' + fmtTime(restSec) + '</div><div class="rest-next">Следующий подход</div></div>'
-      + '<div class="rest-actions"><button data-action="rest-plus">+15 с</button><button data-action="rest-skip">Пропустить</button></div></div>'
+      + '<div class="rest-actions"><button data-action="rest-minus">−15 с</button><button data-action="rest-plus">+15 с</button><button data-action="rest-skip">Пропустить</button></div></div>'
     : '';
 
   return '<div class="wo-head"><button class="icon-btn" data-go="home" aria-label="Свернуть">' + ic('chev-l') + '</button>'

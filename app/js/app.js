@@ -1599,6 +1599,19 @@ function handleAction(action, el) {
         render({ keepScroll: true });
       }
       break;
+    case 'rest-minus':
+      if (App.restUntil) {
+        App.restUntil -= 15000;
+        App.restTotal = Math.max(1, App.restTotal - 15);
+        if (App.restUntil <= Date.now()) {
+          clearRest();
+        } else {
+          persistRest();
+          scheduleRestNotification();
+        }
+        render({ keepScroll: true });
+      }
+      break;
     case 'rest-skip': clearRest(); render({ keepScroll: true }); break;
     case 'add-exercise': openModal(UI.addExerciseSheet()); break;
     case 'replace-ex': openModal(UI.replaceExerciseSheet(num(el.dataset.idx))); break;

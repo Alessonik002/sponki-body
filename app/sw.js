@@ -1,5 +1,5 @@
 /* Sponki.inc — BODY · офлайн-кэш */
-const CACHE = 'sponki-body-v11';
+const CACHE = 'sponki-body-v12';
 const ASSETS = [
   './',
   './index.html',
