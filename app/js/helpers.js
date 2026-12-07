@@ -93,6 +93,10 @@ function isNativeApp() {
   return typeof window !== 'undefined' && !!window.Capacitor && !!window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
 }
 
+function canWebNotify() {
+  return typeof Notification !== 'undefined' && 'serviceWorker' in navigator;
+}
+
 function plural(n, forms) {
   const a = Math.abs(n) % 100;
   const b = a % 10;

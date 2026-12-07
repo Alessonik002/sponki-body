@@ -912,6 +912,7 @@ UI.restSheet = function () {
   const soundOn = s.settings.restSound !== false;
   const soundStyle = s.settings.restSoundStyle || 'triple';
   const notifyOn = s.settings.restNotify !== false;
+  const webNotifyOn = s.settings.webNotify === true;
   const native = isNativeApp();
   const opts = [60, 90, 120, 150, 180, 240];
   return {
@@ -925,9 +926,11 @@ UI.restSheet = function () {
         : '')
       + (native
         ? '<button class="menu-row" style="width:100%;margin-top:14px" data-action="toggle-rest-notify"><span class="menu-ic">' + ic('timer') + '</span><span class="menu-label">Уведомление при заблокированном экране</span><span class="menu-val">' + (notifyOn ? 'вкл' : 'выкл') + '</span>' + ic('chev-r', 'chev') + '</button>'
-        : '')
+        : (canWebNotify()
+          ? '<button class="menu-row" style="width:100%;margin-top:14px" data-action="toggle-web-notify"><span class="menu-ic">' + ic('bell') + '</span><span class="menu-label">Уведомления в браузере</span><span class="menu-val">' + (webNotifyOn ? 'вкл' : 'выкл') + '</span>' + ic('chev-r', 'chev') + '</button>'
+          : ''))
       + '<button class="btn-outline" style="width:100%;margin-top:12px" data-action="test-alarm">' + ic('play') + 'Проверить сигнал</button>'
-      + '<div class="sheet-note">В конце отдыха телефон пикнет и завибрирует. Если звук выключен — останется вибрация.' + (native ? ' Уведомление при заблокированном экране сообщит о конце отдыха, даже если экран погас.' : '') + '</div>',
+      + '<div class="sheet-note">В конце отдыха телефон пикнет и завибрирует (вибрация — в Chrome на Android).' + (native ? ' Уведомление при заблокированном экране сообщит о конце отдыха, даже если экран погас.' : ' Включи уведомления, чтобы получить сигнал, если вкладка скрыта или экран заблокирован.') + '</div>',
     actions: '<button class="btn" data-action="modal-close">Готово</button>'
   };
 };

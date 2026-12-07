@@ -745,6 +745,29 @@ async function toggleRestNotify() {
   } catch (e) { /* пусто */ }
 }
 
+async function toggleWebNotify() {
+  const s = Store.get();
+  if (s.settings.webNotify === true) {
+    s.settings.webNotify = false;
+    Store.save(true);
+    openModal(UI.restSheet());
+    return;
+  }
+  if (!canWebNotify()) { toast('Браузер не поддерживает уведомления'); return; }
+  let perm = Notification.permission;
+  if (perm === 'default') {
+    try { perm = await Notification.requestPermission(); } catch (e) { /* пусто */ }
+  }
+  if (perm !== 'granted') {
+    toast('Браузер не разрешил уведомления');
+    return;
+  }
+  s.settings.webNotify = true;
+  Store.save(true);
+  openModal(UI.restSheet());
+  toast('Уведомления включены');
+}
+
 function openReminders() {
   openModal(UI.reminderSheet());
 }
@@ -1690,6 +1713,7 @@ function handleAction(action, el) {
       break;
     }
     case 'toggle-rest-notify': toggleRestNotify(); break;
+    case 'toggle-web-notify': toggleWebNotify(); break;
     case 'test-alarm':
       unlockRestAudio();
       restAlarm();
@@ -2103,7 +2127,7 @@ function restAlarm() {
   const soundOn = !s.settings || s.settings.restSound !== false;
   const style = (s.settings && s.settings.restSoundStyle) || 'triple';
   try {
-    if (navigator.vibrate) navigator.vibrate([350, 150, 350, 150, 450]);
+    if (navigator.vibrate) navigator.vibrate([400, 120, 400, 120, 400, 120, 700]);
   } catch (e) { /* пусто */ }
   if (!soundOn) return;
   try {
@@ -2190,6 +2214,23 @@ async function cancelRestNotification() {
   const LN = localNotifications();
   if (!LN) return;
   try { await LN.cancel({ notifications: [{ id: REST_NOTIF_ID }] }); } catch (e) { /* пусто */ }
+}
+
+async function showRestNotification() {
+  const s = Store.get();
+  if (!s.settings || !s.settings.webNotify) return;
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    await reg.showNotification('Отдых закончился', {
+      body: 'Пора на следующий подход',
+      icon: 'icons/icon-192.png',
+      badge: 'icons/icon-192.png',
+      tag: 'rest-end',
+      renotify: true,
+      vibrate: [400, 120, 400, 120, 700]
+    });
+  } catch (e) { /* пусто */ }
 }
 
 document.addEventListener('pointerdown', unlockRestAudio, { once: true });
@@ -2381,7 +2422,8 @@ function tick() {
       const endedHidden = document.hidden;
       App.pendingAlarm = endedHidden;
       clearRest();
-      if (!endedHidden) restAlarm();
+      if (endedHidden) showRestNotification();
+      else restAlarm();
       if (App.screen === 'workout' && !App.modal) render({ keepScroll: true });
     }
   }

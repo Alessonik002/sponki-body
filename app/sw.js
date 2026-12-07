@@ -1,5 +1,5 @@
 /* Sponki.inc — BODY · офлайн-кэш */
-const CACHE = 'sponki-body-v9';
+const CACHE = 'sponki-body-v10';
 const ASSETS = [
   './',
   './index.html',
@@ -52,6 +52,18 @@ self.addEventListener('fetch', event => {
         if (req.mode === 'navigate') return caches.match('./index.html', { ignoreSearch: true });
         return new Response('', { status: 504, statusText: 'offline' });
       });
+    })
+  );
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+      for (const client of list) {
+        if ('focus' in client) return client.focus();
+      }
+      if (self.clients.openWindow) return self.clients.openWindow('./');
     })
   );
 });

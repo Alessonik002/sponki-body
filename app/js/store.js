@@ -12,7 +12,7 @@ const Store = (() => {
     return {
       version: 1,
       profile: null,
-      settings: { theme: 'a', restSec: 150, installHint: true, restSound: true, restSoundStyle: 'triple', restNotify: true, reminder: { enabled: false, time: '19:00', days: [1, 3, 5] } },
+      settings: { theme: 'a', restSec: 150, installHint: true, restSound: true, restSoundStyle: 'triple', restNotify: true, webNotify: false, reminder: { enabled: false, time: '19:00', days: [1, 3, 5] } },
       program: { format: 4, startedAt: null, weeks: 12, custom: null, progressStep: 2.5, saved: [], draft: null },
       goals: [],
       achievements: {},
