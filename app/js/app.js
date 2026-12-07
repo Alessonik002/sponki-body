@@ -262,8 +262,7 @@ function startWorkout(dayKey) {
   };
   Store.save(true);
   App.openEx = 0;
-  App.restUntil = 0;
-  App.restTotal = 0;
+  clearRest();
   navigate('workout');
   toast('Тренировка началась');
 }
@@ -324,6 +323,23 @@ function startRest() {
   const sec = (Store.get().settings.restSec || 120);
   App.restTotal = sec;
   App.restUntil = Date.now() + sec * 1000;
+  persistRest();
+  prepareRestNotification();
+}
+
+function persistRest() {
+  const s = Store.get();
+  if (!s.active) return;
+  s.active.restUntil = App.restUntil || 0;
+  s.active.restTotal = App.restTotal || 0;
+  Store.save(true);
+}
+
+function clearRest() {
+  App.restUntil = 0;
+  App.restTotal = 0;
+  persistRest();
+  cancelRestNotification();
 }
 
 function addSet(i) {
@@ -416,8 +432,8 @@ function finishWorkout() {
   s.sessions.unshift(session);
   s.active = null;
   App.openEx = null;
-  App.restUntil = 0;
-  App.restTotal = 0;
+  App.pendingAlarm = false;
+  clearRest();
   Store.save(true);
   closeModal();
   App.screen = 'home';
@@ -433,7 +449,8 @@ function cancelWorkout() {
     s.active = null;
     Store.save(true);
     App.openEx = null;
-    App.restUntil = 0;
+    App.pendingAlarm = false;
+    clearRest();
     render();
     toast('Тренировка отменена');
   };
@@ -502,8 +519,7 @@ function copySession(id) {
   Store.save(true);
   closeModal();
   App.openEx = 0;
-  App.restUntil = 0;
-  App.restTotal = 0;
+  clearRest();
   navigate('workout');
   toast('Тренировка скопирована — можно начинать');
 }
@@ -708,6 +724,25 @@ function setRest(sec) {
   s.settings.restSec = num(sec);
   Store.save(true);
   openModal(UI.restSheet());
+}
+
+async function toggleRestNotify() {
+  const s = Store.get();
+  s.settings.restNotify = !(s.settings.restNotify !== false);
+  Store.save(true);
+  openModal(UI.restSheet());
+  if (!s.settings.restNotify) return;
+  const LN = localNotifications();
+  if (!LN) { toast('Уведомления работают в приложении на iPhone'); return; }
+  try {
+    const perm = await LN.requestPermissions();
+    if (!perm || perm.display !== 'granted') {
+      s.settings.restNotify = false;
+      Store.save(true);
+      openModal(UI.restSheet());
+      toast('iOS не разрешила уведомления');
+    }
+  } catch (e) { /* пусто */ }
 }
 
 function openReminders() {
@@ -1359,7 +1394,8 @@ function askReset() {
     Store.reset();
     App.screen = 'home';
     App.openEx = null;
-    App.restUntil = 0;
+    App.pendingAlarm = false;
+    clearRest();
     App.modal = null;
     history.replaceState(null, '', location.pathname);
     render();
@@ -1526,9 +1562,15 @@ function handleAction(action, el) {
     case 'finish-confirm': finishWorkout(); break;
     case 'cancel-workout': cancelWorkout(); break;
     case 'rest-plus':
-      if (App.restUntil) { App.restUntil += 15000; App.restTotal += 15; render({ keepScroll: true }); }
+      if (App.restUntil) {
+        App.restUntil += 15000;
+        App.restTotal += 15;
+        persistRest();
+        scheduleRestNotification();
+        render({ keepScroll: true });
+      }
       break;
-    case 'rest-skip': App.restUntil = 0; App.restTotal = 0; render({ keepScroll: true }); break;
+    case 'rest-skip': clearRest(); render({ keepScroll: true }); break;
     case 'add-exercise': openModal(UI.addExerciseSheet()); break;
     case 'replace-ex': openModal(UI.replaceExerciseSheet(num(el.dataset.idx))); break;
     case 'replace-ex-pick': {
@@ -1638,6 +1680,16 @@ function handleAction(action, el) {
       }
       break;
     }
+    case 'set-rest-sound': {
+      const s2 = Store.get();
+      s2.settings.restSoundStyle = el.dataset.sound || 'triple';
+      Store.save(true);
+      openModal(UI.restSheet());
+      unlockRestAudio();
+      restAlarm();
+      break;
+    }
+    case 'toggle-rest-notify': toggleRestNotify(); break;
     case 'test-alarm':
       unlockRestAudio();
       restAlarm();
@@ -2049,6 +2101,7 @@ function unlockRestAudio() {
 function restAlarm() {
   const s = Store.get();
   const soundOn = !s.settings || s.settings.restSound !== false;
+  const style = (s.settings && s.settings.restSoundStyle) || 'triple';
   try {
     if (navigator.vibrate) navigator.vibrate([350, 150, 350, 150, 450]);
   } catch (e) { /* пусто */ }
@@ -2057,24 +2110,86 @@ function restAlarm() {
     unlockRestAudio();
     if (!restAudioCtx) return;
     const ctx = restAudioCtx;
-    const beep = function (freq, start, dur) {
+    const beep = function (freq, start, dur, vol, type) {
       const o = ctx.createOscillator();
       const g = ctx.createGain();
-      o.type = 'sine';
+      o.type = type || 'sine';
       o.frequency.value = freq;
       const t0 = ctx.currentTime + start;
       g.gain.setValueAtTime(0.0001, t0);
-      g.gain.exponentialRampToValueAtTime(0.22, t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(vol || 0.22, t0 + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
       o.connect(g);
       g.connect(ctx.destination);
       o.start(t0);
       o.stop(t0 + dur + 0.05);
     };
-    beep(880, 0, 0.2);
-    beep(880, 0.3, 0.2);
-    beep(660, 0.6, 0.3);
+    if (style === 'gong') {
+      beep(196, 0, 2.2, 0.3);
+      beep(392, 0, 1.7, 0.12);
+      beep(587, 0, 1.2, 0.06);
+    } else if (style === 'bell') {
+      beep(1568, 0, 0.28, 0.24);
+      beep(1568, 0.24, 0.28, 0.24);
+      beep(1568, 0.48, 0.42, 0.24);
+    } else if (style === 'beeps') {
+      beep(1200, 0, 0.08, 0.25);
+      beep(1200, 0.14, 0.08, 0.25);
+      beep(1200, 0.28, 0.08, 0.25);
+      beep(1200, 0.42, 0.12, 0.25);
+    } else {
+      beep(880, 0, 0.2);
+      beep(880, 0.3, 0.2);
+      beep(660, 0.6, 0.3);
+    }
   } catch (e) { /* пусто */ }
+}
+
+/* ---------- уведомление об отдыхе в фоне ---------- */
+const REST_NOTIF_ID = 9001;
+
+async function requestRestNotifyPermission() {
+  const s = Store.get();
+  const LN = localNotifications();
+  if (!LN || !s.settings || s.settings.restNotify === false) return;
+  try {
+    const perm = LN.checkPermissions ? await LN.checkPermissions() : null;
+    if (perm && (perm.display === 'granted' || perm.display === 'denied')) return;
+    await LN.requestPermissions();
+  } catch (e) { /* пусто */ }
+}
+
+async function prepareRestNotification() {
+  await requestRestNotifyPermission();
+  if (App.restUntil) await scheduleRestNotification();
+}
+
+async function scheduleRestNotification() {
+  const s = Store.get();
+  const LN = localNotifications();
+  if (!LN || !App.restUntil || !s.settings || s.settings.restNotify === false) return;
+  /* +2 с запаса: если приложение открыто, таймер отменит уведомление раньше */
+  const at = new Date(App.restUntil + 2000);
+  if (at.getTime() <= Date.now() + 500) return;
+  try {
+    const perm = LN.checkPermissions ? await LN.checkPermissions() : null;
+    if (!perm || perm.display !== 'granted') return;
+    await LN.cancel({ notifications: [{ id: REST_NOTIF_ID }] });
+    await LN.schedule({
+      notifications: [{
+        id: REST_NOTIF_ID,
+        title: 'Отдых закончился',
+        body: 'Пора на следующий подход',
+        schedule: { at: at }
+      }]
+    });
+  } catch (e) { /* пусто */ }
+}
+
+async function cancelRestNotification() {
+  const LN = localNotifications();
+  if (!LN) return;
+  try { await LN.cancel({ notifications: [{ id: REST_NOTIF_ID }] }); } catch (e) { /* пусто */ }
 }
 
 document.addEventListener('pointerdown', unlockRestAudio, { once: true });
@@ -2255,16 +2370,18 @@ function tick() {
     const left = Math.max(0, Math.ceil((App.restUntil - Date.now()) / 1000));
     const time = document.getElementById('restTime');
     const arc = document.getElementById('restArc');
+    const box = document.getElementById('restBox');
     if (time) time.textContent = fmtTime(left);
+    if (box) box.classList.toggle('ending', left > 0 && left <= 5);
     if (arc) {
       const frac = Math.max(0, Math.min(1, left / Math.max(1, App.restTotal)));
       arc.style.strokeDashoffset = String((1 - frac) * 100);
     }
     if (left <= 0) {
-      App.restUntil = 0;
-      App.restTotal = 0;
-      if (document.hidden) App.pendingAlarm = true;
-      else restAlarm();
+      const endedHidden = document.hidden;
+      App.pendingAlarm = endedHidden;
+      clearRest();
+      if (!endedHidden) restAlarm();
       if (App.screen === 'workout' && !App.modal) render({ keepScroll: true });
     }
   }
@@ -2282,6 +2399,17 @@ setInterval(tick, 1000);
 /* ---------- запуск ---------- */
 async function init() {
   await Store.init();
+  const savedActive = Store.get().active;
+  if (savedActive && savedActive.restUntil) {
+    if (savedActive.restUntil > Date.now()) {
+      App.restUntil = savedActive.restUntil;
+      App.restTotal = savedActive.restTotal || 0;
+    } else {
+      savedActive.restUntil = 0;
+      savedActive.restTotal = 0;
+      Store.save(true);
+    }
+  }
   App.screen = currentScreen();
   applyTheme();
   render();

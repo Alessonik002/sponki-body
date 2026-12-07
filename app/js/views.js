@@ -160,6 +160,7 @@ UI.workout = function () {
   const pct = totalSets ? Math.round(doneSets / totalSets * 100) : 0;
   const openIdx = (typeof App !== 'undefined' && App.openEx != null) ? App.openEx : a.exercises.findIndex(e => e.sets.some(x => !x.done));
   const restSec = Math.max(0, Math.round(((App.restUntil || 0) - Date.now()) / 1000));
+  const restFrac = App.restTotal ? Math.max(0, Math.min(1, restSec / App.restTotal)) : 1;
 
   let blocks = '';
   a.exercises.forEach((block, i) => {
@@ -203,8 +204,8 @@ UI.workout = function () {
   });
 
   const restHtml = (App.restUntil && App.restUntil > Date.now())
-    ? '<div class="rest-card" id="restBox"><svg class="rest-ring" viewBox="0 0 48 48"><circle class="tr" cx="24" cy="24" r="20" pathLength="100"/><circle class="fg" id="restArc" cx="24" cy="24" r="20" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/></svg>'
-      + '<div class="rest-info"><div class="eyebrow">Отдых</div><div class="rest-time" id="restTime">' + fmtTime(restSec) + '</div><div class="rest-next">Можно отдохнуть ещё</div></div>'
+    ? '<div class="rest-card" id="restBox"><svg class="rest-ring" viewBox="0 0 48 48"><circle class="tr" cx="24" cy="24" r="20" pathLength="100"/><circle class="fg" id="restArc" cx="24" cy="24" r="20" pathLength="100" stroke-dasharray="100" stroke-dashoffset="' + ((1 - restFrac) * 100) + '"/></svg>'
+      + '<div class="rest-info"><div class="eyebrow">Отдых</div><div class="rest-time" id="restTime">' + fmtTime(restSec) + '</div><div class="rest-next">Следующий подход</div></div>'
       + '<div class="rest-actions"><button data-action="rest-plus">+15 с</button><button data-action="rest-skip">Пропустить</button></div></div>'
     : '';
 
@@ -212,9 +213,10 @@ UI.workout = function () {
     + '<div class="wo-titles"><div class="eyebrow">Тренировка</div><div class="wo-title">' + a.dayTitle + '</div></div>'
     + '<div class="timer-chip">' + ic('timer') + '<span id="woTimer">' + fmtTime((Date.now() - a.startedAt) / 1000) + '</span></div>'
     + '<button class="done-chip" data-action="finish">Готово</button></div>'
+    + restHtml
     + '<div class="wo-progress"><div><b>' + doneSets + '</b> из ' + totalSets + ' подходов</div><span>' + pct + '%</span></div>'
     + '<div class="progress"><i style="width:' + pct + '%"></i></div>'
-    + blocks + restHtml
+    + blocks
     + '<button class="add-ex" data-action="add-exercise">+ Добавить упражнение</button>'
     + '<button class="finish" data-action="finish">' + ic('check') + 'Завершить тренировку</button>'
     + '<button class="mini-ghost" style="width:100%;margin-top:9px" data-action="cancel-workout">Отменить тренировку</button>';
@@ -908,14 +910,24 @@ UI.restSheet = function () {
   const s = Store.get();
   const cur = s.settings.restSec;
   const soundOn = s.settings.restSound !== false;
+  const soundStyle = s.settings.restSoundStyle || 'triple';
+  const notifyOn = s.settings.restNotify !== false;
+  const native = isNativeApp();
   const opts = [60, 90, 120, 150, 180, 240];
   return {
     title: 'Отдых между подходами',
     body: '<div class="onb-sub">Таймер запускается после отметки подхода.</div>'
       + '<div class="chips-wrap" style="margin-top:12px">' + opts.map(v => '<button class="pick' + (v === cur ? ' active' : '') + '" data-action="set-rest" data-sec="' + v + '">' + fmtTime(v) + '</button>').join('') + '</div>'
-      + '<button class="menu-row" style="width:100%;margin-top:14px;border-top:1px solid var(--line);border-radius:0;padding:12px 0 0" data-action="toggle-rest-sound"><span class="menu-ic">' + ic('bell') + '</span><span class="menu-label">Звук и вибрация в конце</span><span class="menu-val">' + (soundOn ? 'вкл' : 'выкл') + '</span>' + ic('chev-r', 'chev') + '</button>'
+      + '<button class="menu-row" style="width:100%;margin-top:14px" data-action="toggle-rest-sound"><span class="menu-ic">' + ic('bell') + '</span><span class="menu-label">Звук и вибрация в конце</span><span class="menu-val">' + (soundOn ? 'вкл' : 'выкл') + '</span>' + ic('chev-r', 'chev') + '</button>'
+      + (soundOn
+        ? '<div class="rest-sound-block"><div class="menu-label" style="margin:6px 0 0">Звук сигнала</div>'
+          + '<div class="chips-wrap">' + REST_SOUNDS.map(x => '<button class="pick' + (x.id === soundStyle ? ' active' : '') + '" data-action="set-rest-sound" data-sound="' + x.id + '">' + x.name + '</button>').join('') + '</div></div>'
+        : '')
+      + (native
+        ? '<button class="menu-row" style="width:100%;margin-top:14px" data-action="toggle-rest-notify"><span class="menu-ic">' + ic('timer') + '</span><span class="menu-label">Уведомление при заблокированном экране</span><span class="menu-val">' + (notifyOn ? 'вкл' : 'выкл') + '</span>' + ic('chev-r', 'chev') + '</button>'
+        : '')
       + '<button class="btn-outline" style="width:100%;margin-top:12px" data-action="test-alarm">' + ic('play') + 'Проверить сигнал</button>'
-      + '<div class="sheet-note">В конце отдыха телефон пикнет трижды и завибрирует. Если звук выключен — останется вибрация.</div>',
+      + '<div class="sheet-note">В конце отдыха телефон пикнет и завибрирует. Если звук выключен — останется вибрация.' + (native ? ' Уведомление при заблокированном экране сообщит о конце отдыха, даже если экран погас.' : '') + '</div>',
     actions: '<button class="btn" data-action="modal-close">Готово</button>'
   };
 };

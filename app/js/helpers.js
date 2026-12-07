@@ -5,6 +5,13 @@ const MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн'
 const WEEKDAYS_LONG = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
 const WEEKDAYS_SHORT = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
 
+const REST_SOUNDS = [
+  { id: 'triple', name: 'Три сигнала' },
+  { id: 'gong', name: 'Гонг' },
+  { id: 'bell', name: 'Колокол' },
+  { id: 'beeps', name: 'Писк' }
+];
+
 function pad2(n) { return n < 10 ? '0' + n : String(n); }
 
 function isoDate(d) {
