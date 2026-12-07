@@ -840,6 +840,19 @@ UI.pcExercisePicker = function (idx) {
   };
 };
 
+/* ---------- Передача файла ---------- */
+UI.exportSheet = function () {
+  const p = App.exportPayload || { name: 'файл' };
+  return {
+    title: 'Передать файл',
+    body: '<div class="onb-sub">' + esc(p.name) + '</div>'
+      + '<div class="sheet-note">«Отправить» — меню телефона: мессенджер, почта, «Файлы». «Скачать» — сохранит в загрузки. Если оба не выходят — «Скопировать текст» и вставь в файл или заметку.</div>',
+    actions: '<button class="btn-ghost" data-action="export-copy">Скопировать текст</button>'
+      + '<button class="btn-ghost" data-action="export-download">Скачать</button>'
+      + '<button class="btn" data-action="export-share">Отправить</button>'
+  };
+};
+
 /* ---------- Цель ---------- */
 UI.goalFormSheet = function () {
   const d = App.goalDraft || { id: null, type: 'ex', exId: '', targetKg: '', date: '' };

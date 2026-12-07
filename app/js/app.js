@@ -1028,25 +1028,102 @@ function exportProgram(id) {
   const slug = String(prog.name || 'programma').toLowerCase().replace(/[^a-zа-я0-9]+/gi, '-').replace(/^-+|-+$/g, '') || 'programma';
   const name = 'sponki-programma-' + slug + '.json';
   const text = JSON.stringify(payload, null, 2);
+  App.exportPayload = { text: text, name: name, title: 'Программа: ' + prog.name };
+  openModal(UI.exportSheet());
+}
 
+function deliverFile(content, name, mime, title) {
   try {
-    const file = new File([text], name, { type: 'application/json' });
+    const file = new File([content], name, { type: mime });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      navigator.share({ files: [file], title: 'Программа: ' + prog.name }).catch(() => {});
-      toast('Файл программы готов к отправке');
+      return navigator.share({ files: [file], title: title || name }).then(function () {
+        return 'shared';
+      });
+    }
+  } catch (e) { /* пробуем дальше */ }
+  try {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1500);
+    return Promise.resolve('downloaded');
+  } catch (e) {
+    return Promise.resolve('failed');
+  }
+}
+
+function exportShare() {
+  const p = App.exportPayload;
+  if (!p) return;
+  deliverFile(p.text, p.name, 'application/json', p.title).then(function (res) {
+    if (res === 'shared') {
+      closeModal();
+      toast('Выбери, куда отправить файл');
+    } else if (res === 'downloaded') {
+      closeModal();
+      toast('Файл сохранён в загрузки');
+    } else {
+      toast('Не получилось — попробуй «Скопировать текст»');
+    }
+  }).catch(function (e) {
+    if (e && e.name === 'AbortError') toast('Отправка отменена');
+    else toast('Не получилось — попробуй «Скачать» или «Скопировать текст»');
+  });
+}
+
+function exportDownload() {
+  const p = App.exportPayload;
+  if (!p) return;
+  try {
+    const blob = new Blob([p.text], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = p.name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1500);
+    closeModal();
+    toast('Файл сохранён в загрузки');
+  } catch (e) {
+    toast('Не удалось сохранить — попробуй «Скопировать текст»');
+  }
+}
+
+function exportCopy() {
+  const p = App.exportPayload;
+  if (!p) return;
+  const done = function () {
+    closeModal();
+    toast('Текст скопирован — вставь в файл или заметку');
+  };
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(p.text).then(done).catch(function () {
+        fallbackCopy(p.text);
+        done();
+      });
       return;
     }
-  } catch (e) { /* падаем в скачивание */ }
+    fallbackCopy(p.text);
+    done();
+  } catch (e) {
+    toast('Не удалось скопировать');
+  }
+}
 
-  const blob = new Blob([text], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1200);
-  toast('Файл программы сохранён');
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.cssText = 'position:fixed;left:-9999px;top:0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); } catch (e) { /* пусто */ }
+  ta.remove();
 }
 
 function importProgram() {
@@ -1209,16 +1286,19 @@ function exportExcel() {
     }
   });
 
-  const bytes = buildXlsx([{ name: 'Отчёт', rows: rows, merges: merges }]);
-  const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'sponki-body-otchet-' + isoDate(new Date()) + '.xlsx';
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1200);
-  toast('Файл Excel сохранён');
+  const bytes = buildXlsx([
+    { name: 'Отчёт', rows: rows, merges: merges }
+  ]);
+  deliverFile(bytes, 'sponki-body-otchet-' + isoDate(new Date()) + '.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Отчёт Sponki BODY')
+    .then(function (res) {
+      if (res === 'shared') toast('Выбери, куда отправить отчёт');
+      else if (res === 'downloaded') toast('Файл Excel сохранён в загрузки');
+      else toast('Не удалось сохранить файл');
+    })
+    .catch(function (e) {
+      if (e && e.name === 'AbortError') toast('Отправка отменена');
+      else toast('Не удалось сохранить файл');
+    });
 }
 
 function importBackup() {
@@ -1634,6 +1714,9 @@ function handleAction(action, el) {
     case 'del-saved': deleteSavedProgram(el.dataset.id); break;
     case 'export-saved': exportProgram(el.dataset.id); break;
     case 'export-program': exportProgram(null); break;
+    case 'export-share': exportShare(); break;
+    case 'export-download': exportDownload(); break;
+    case 'export-copy': exportCopy(); break;
     case 'import-program': importProgram(); break;
     case 'pc-day-add': {
       const d = App.programDraft;
